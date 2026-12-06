@@ -17,6 +17,7 @@ import com.mugewrayce.sizeadjuster.magic.MagicType;
 import com.mugewrayce.sizeadjuster.magic.SoundFx;
 import com.mugewrayce.sizeadjuster.magic.exam.ExamAttack;
 import com.mugewrayce.sizeadjuster.magic.mana.ManaService;
+import com.mugewrayce.sizeadjuster.util.StaffSync;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -70,6 +71,10 @@ public final class StaffCaster {
     }
 
     public static InteractionResult use(Level level, Player player, InteractionHand hand) {
+        // W24：施法前兜底——玩家身上带着同编号有效学习证时，先把这把法杖的条目按证刷新一次
+        if (level instanceof ServerLevel && player instanceof ServerPlayer serverPlayer) {
+            StaffSync.refreshFromCarried(serverPlayer, player.getMainHandItem());
+        }
         Selection selection = Selection.read(player.getMainHandItem());
         if (selection == null) {
             return InteractionResult.SUCCESS;
