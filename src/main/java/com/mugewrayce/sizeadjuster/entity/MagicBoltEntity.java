@@ -64,9 +64,12 @@ public class MagicBoltEntity extends AbstractStraightProjectile {
     /** 穿透模式下已命中的实体，避免同一枚弹重复结算。 */
     private final Set<Integer> piercedEntityIds = new HashSet<>();
 
+    /** W24：最大飞行距离（格）。点式 / 单发线式 / 持续线式 / 治疗线式统一 1024。 */
+    private static final double MAX_DISTANCE = 1024.0;
+
     public MagicBoltEntity(EntityType<? extends MagicBoltEntity> type, Level level) {
         super(type, level);
-        this.maxDistance = 64.0;
+        this.maxDistance = MAX_DISTANCE;
     }
 
     public MagicBoltEntity(Level level, LivingEntity owner) {
