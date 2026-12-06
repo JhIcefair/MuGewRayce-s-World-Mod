@@ -57,6 +57,8 @@ public class MagicBoltEntity extends AbstractStraightProjectile {
     private boolean healMode;
     private boolean pierce;
     private boolean bypassInvulnerability;
+    /** W24：命中方块时是否爆炸（只给“蓄力点式、非治疗”的伤害球置 true）。 */
+    private boolean explodeOnBlock;
     private boolean applyRegen;
     private int regenTicks;
     private int regenAmplifier;
@@ -66,6 +68,9 @@ public class MagicBoltEntity extends AbstractStraightProjectile {
 
     /** W24：最大飞行距离（格）。点式 / 单发线式 / 持续线式 / 治疗线式统一 1024。 */
     private static final double MAX_DISTANCE = 1024.0;
+
+    /** W24：蓄力点式命中方块的爆炸半径（格）；不破坏方块。 */
+    private static final float EXPLOSION_RADIUS = 2.0F;
 
     public MagicBoltEntity(EntityType<? extends MagicBoltEntity> type, Level level) {
         super(type, level);
@@ -154,6 +159,20 @@ public class MagicBoltEntity extends AbstractStraightProjectile {
         this.bypassInvulnerability = bypassInvulnerability;
     }
 
+    /**
+     * W24：设置命中方块是否爆炸。
+     *
+     * <p>只有“蓄力满 10 tick 的点式、非治疗”魔法球由施法方置 true；未蓄力点式、治疗点式、
+     * 线式、魔法阵都不爆炸。命中生物仍走原伤害（蓄力 +10%），不爆炸。</p>
+     */
+    public void setExplodeOnBlock(boolean explodeOnBlock) {
+        this.explodeOnBlock = explodeOnBlock;
+    }
+
+    public boolean isExplodeOnBlock() {
+        return this.explodeOnBlock;
+    }
+
     @Override
     protected boolean canHitEntity(Entity target) {
         return !this.piercedEntityIds.contains(target.getId()) && super.canHitEntity(target);
@@ -192,9 +211,17 @@ public class MagicBoltEntity extends AbstractStraightProjectile {
 
     @Override
     protected void onHitBlock(BlockHitResult hitResult) {
-        // W19：点式命中方块音（线式同样不能发声）
-        if (!this.level().isClientSide() && this.getKind() == KIND_POINT) {
-            SoundFx.at(this, SoundEvents.AMETHYST_BLOCK_HIT, 0.5F, 1.3F);
+        if (!this.level().isClientSide()) {
+            // W19：点式命中方块音（线式同样不能发声）
+            if (this.getKind() == KIND_POINT) {
+                SoundFx.at(this, SoundEvents.AMETHYST_BLOCK_HIT, 0.5F, 1.3F);
+            }
+            // W24：蓄力点式（非治疗）命中方块 → 一次半径 2.0 的爆炸；NONE = 不破坏方块
+            if (this.explodeOnBlock) {
+                this.level().explode(this,
+                        hitResult.getLocation().x, hitResult.getLocation().y, hitResult.getLocation().z,
+                        EXPLOSION_RADIUS, Level.ExplosionInteraction.NONE);
+            }
         }
         this.discard();
     }
