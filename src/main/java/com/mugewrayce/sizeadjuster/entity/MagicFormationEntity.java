@@ -24,19 +24,35 @@ import java.util.UUID;
  *   <li>{@code TYPE_MAGIC_DEFENSE}：竖立视线前 0.5 格，抵挡伤害（B-2：不挡来自魔法阵的伤害）。</li>
  * </ul>
  *
+ * <p>W24：施法者从 {@link Player} 泛化到 {@link LivingEntity}，并允许覆盖阵法伤害，
+ * 供没有生命的魔法体的“攻击魔法阵（2.0/秒）/ 防御魔法阵（3 秒）”复用；玩家施法行为不变。</p>
+ *
  * <p>服务端由本类接管效果；客户端由 {@link EquipoiseFormationEntity} 基类按同步的
  * 类型/尺寸渲染（{@code magic_formation.png}）。</p>
  */
 public class MagicFormationEntity extends EquipoiseFormationEntity {
 
     private final int magicLevel;
+    /** W24：阵法伤害覆盖；负数 = 使用 {@link MagicNumbers#formationDamage(int)}。 */
+    private final float damageOverride;
     private int attackTickCounter;
     private boolean selfRegenApplied;
     private final Set<UUID> groupRegenApplied = new HashSet<>();
 
     public MagicFormationEntity(Level level, Player owner, int formationType, int magicLevel) {
+        this(level, (LivingEntity) owner, formationType, magicLevel, -1.0F);
+    }
+
+    public MagicFormationEntity(Level level, LivingEntity owner, int formationType, int magicLevel) {
+        this(level, owner, formationType, magicLevel, -1.0F);
+    }
+
+    /** W24：带伤害覆盖的构造（负数 = 用默认阵法伤害）。 */
+    public MagicFormationEntity(Level level, LivingEntity owner, int formationType, int magicLevel,
+                                float damageOverride) {
         super(level, owner, formationType);
         this.magicLevel = MagicNumbers.clampLevel(magicLevel);
+        this.damageOverride = damageOverride;
     }
 
     public int getMagicLevel() {
@@ -44,7 +60,7 @@ public class MagicFormationEntity extends EquipoiseFormationEntity {
     }
 
     @Override
-    protected void tickMagic(Player owner) {
+    protected void tickMagic(LivingEntity owner) {
         int type = this.getFormationType();
         if (type == TYPE_MAGIC_GROUP_ATTACK) {
             if (++this.attackTickCounter % 20 == 0) {
@@ -75,10 +91,17 @@ public class MagicFormationEntity extends EquipoiseFormationEntity {
         }
     }
 
-    private void applyAttack(Player owner) {
-        float damage = MagicNumbers.formationDamage(this.magicLevel);
+    private void applyAttack(LivingEntity owner) {
+        float damage = this.damageOverride >= 0.0F
+                ? this.damageOverride
+                : MagicNumbers.formationDamage(this.magicLevel);
+        // W24：魔法体布下的攻击阵不伤害同类魔法体
+        boolean ownerIsMagicBody = owner instanceof AbstractMagicBodyEntity;
         for (LivingEntity entity : this.entitiesInRange()) {
             if (entity == owner) {
+                continue;
+            }
+            if (ownerIsMagicBody && entity instanceof AbstractMagicBodyEntity) {
                 continue;
             }
             entity.hurt(MagicDamage.of((ServerLevel) this.level(), this, owner), damage);
