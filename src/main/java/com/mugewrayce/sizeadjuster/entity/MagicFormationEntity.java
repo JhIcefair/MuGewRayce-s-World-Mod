@@ -19,7 +19,7 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>{@code TYPE_MAGIC_GROUP_ATTACK}：每秒对范围内实体 5 × 等级倍率魔法伤害；</li>
- *   <li>{@code TYPE_MAGIC_SELF_HEAL}：每刻治疗施法者 1 + 等级每刻加点；</li>
+ *   <li>{@code TYPE_MAGIC_SELF_HEAL}：每刻治疗施法者 1 + 等级每刻加点，并跟随施法者脚下（W24）；</li>
  *   <li>{@code TYPE_MAGIC_GROUP_HEAL}：每刻治疗范围内实体；</li>
  *   <li>{@code TYPE_MAGIC_DEFENSE}：竖立视线前 0.5 格，抵挡伤害（B-2：不挡来自魔法阵的伤害）。</li>
  * </ul>
@@ -53,6 +53,9 @@ public class MagicFormationEntity extends EquipoiseFormationEntity {
             return;
         }
         if (type == TYPE_MAGIC_SELF_HEAL) {
+            // W24：对己治疗阵每 tick 跟到施法者脚下（与净化单体治愈阵一致），
+            // 走动 / 跳跃 / 传送后阵法不会再留在原地。
+            this.setPos(owner.getX(), owner.getY() + 0.02, owner.getZ());
             owner.heal(MagicNumbers.formationHeal(this.magicLevel));
             applyRegen(owner, true);
             return;
