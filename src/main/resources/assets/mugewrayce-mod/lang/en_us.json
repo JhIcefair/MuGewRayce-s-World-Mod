@@ -124,7 +124,7 @@
   "gui.mugewrayce-mod.magic_attachment_table.hint.materials": "Missing materials",
   "gui.mugewrayce-mod.magic_attachment_table.hint.cert": "A valid certificate is required",
   "gui.mugewrayce-mod.magic_attachment_table.hint.cert_mismatch": "Certificate number does not match the staff",
-  "gui.mugewrayce-mod.magic_attachment_table.hint.staff_unbound": "This staff is not bound to a certificate",
+  "gui.mugewrayce-mod.magic_attachment_table.hint.staff_unbound": "This staff's data is incomplete; it cannot be bound or upgraded",
   "gui.mugewrayce-mod.magic_attachment_table.hint.non_natural": "Staffs can only hold natural magic",
   "gui.mugewrayce-mod.magic_attachment_table.hint.no_mana": "Not enough mana in this area; move the table",
   "gui.mugewrayce-mod.magic_attachment_table.hint.output_blocked": "Output slot is occupied",

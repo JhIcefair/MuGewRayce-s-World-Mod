@@ -189,13 +189,26 @@ public final class MagicDataRules {
 
     /**
      * 法杖能否用该学习证升级：法杖已绑定（{@code boundCertNo > 0}）、学习证有效、且编号一致。
-     * 未绑定的法杖（{@code 0}）走首次附加，不适用本方法。
+     * 未绑定的法杖（{@code 0}）走首次附加，见 {@link #canBindStaff}。
      */
     public static boolean canUpgradeStaff(StaffData staff, CertData cert) {
         return isValidStaff(staff)
                 && isValidCert(cert)
                 && staff.boundCertNo() > 0
                 && staff.boundCertNo() == cert.no();
+    }
+
+    /**
+     * W24：法杖能否用该学习证<b>首次绑定</b>。
+     *
+     * <p>条件：法杖数据本身合法（{@code boundCertNo == 0} 属于合法未绑定态）、学习证有效、
+     * 且法杖确实未绑定。创造 / 指令给的法杖都是这个状态，附加台据此放开绑定入口；
+     * 绑定后改用 {@link #canUpgradeStaff} 的同编号升级语义。</p>
+     */
+    public static boolean canBindStaff(StaffData staff, CertData cert) {
+        return isValidStaff(staff)
+                && isValidCert(cert)
+                && staff.boundCertNo() == 0;
     }
 
     // ------------------------------------------------------------------

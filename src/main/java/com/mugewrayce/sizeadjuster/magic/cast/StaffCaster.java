@@ -547,6 +547,11 @@ public final class StaffCaster {
             StaffData staff = stack.getOrDefault(ModComponents.STAFF_DATA, StaffData.DEFAULT);
             StaffSelectionData selection = stack.getOrDefault(
                     ModComponents.STAFF_SELECTION_DATA, StaffSelectionData.DEFAULT);
+            // W24：未绑定法杖（boundCertNo <= 0）任何情况下都不能施法——这是服务端最后一道硬校验，
+            // 不依赖 GUI / tooltip；即使被指令写入了 entries 与选择，也一律返回 null。
+            if (staff.boundCertNo() <= 0) {
+                return null;
+            }
             if (selection.isEmpty() || staff.entries().isEmpty()) {
                 return null;
             }
