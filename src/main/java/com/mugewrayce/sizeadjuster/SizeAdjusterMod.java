@@ -54,6 +54,8 @@ public class SizeAdjusterMod implements ModInitializer {
         MagicParticles.register();
         // W20：水晶块的世界生成注入（configured/placed feature 走数据包，注入走 Fabric API）
         com.mugewrayce.sizeadjuster.worldgen.CrystalWorldgen.register();
+        // W24：魔法书 / 附加书 / 生命迁移石注入原版结构奖励箱
+        com.mugewrayce.sizeadjuster.loot.LootInjection.register();
         EquipoiseSwitchPayload.register();
         EquipoiseStaffItem.registerEvents();
         SizeActionPayload.register();
