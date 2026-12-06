@@ -71,7 +71,30 @@ public class SizeAttributes {
         applyHeight(player, (int) DEFAULT_HEIGHT_CM);
     }
 
+    /**
+     * W24：特殊组编号列表（{@code /mugewrayce size special <特殊组>} 与 suggest 共用）。
+     * 目前只有 icefair；新增特殊组合时直接在这里追加。
+     */
+    public static final List<String> SPECIAL_IDS = List.of("icefair");
+
+    /**
+     * W24：按特殊组编号应用属性组合；未知编号不改任何属性并返回 {@code false}。
+     */
+    public static boolean applySpecial(ServerPlayer player, String id) {
+        if (!SPECIAL_IDS.contains(id)) {
+            return false;
+        }
+        // 目前只有 icefair 一组；将来新增时按 id 分支
+        applyIcefair(player);
+        return true;
+    }
+
+    /** 兼容包装：等价于 {@link #applySpecial(ServerPlayer, String)} 传 {@code "icefair"}。 */
     public static void applySpecial(ServerPlayer player) {
+        applySpecial(player, "icefair");
+    }
+
+    private static void applyIcefair(ServerPlayer player) {
         // 先重置为默认
         resetToDefault(player);
 
