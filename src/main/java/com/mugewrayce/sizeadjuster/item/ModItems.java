@@ -1,7 +1,6 @@
 package com.mugewrayce.sizeadjuster.item;
 
 import com.mugewrayce.sizeadjuster.SizeAdjusterMod;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -18,9 +17,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.ToolMaterial;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.equipment.Equippable;
 
 import java.util.function.Function;
@@ -57,7 +53,7 @@ public final class ModItems {
     /** 百杉包（Baishan Bag）：右键打开 54 格大箱子式背包；手持模型套用木棍。 */
     public static Item baishanBag;
 
-    /** 净化光环（Equipoise Halo）：头盔位护甲，穿戴后外显；20护甲/20韧性/80%击退抗性；自带附魔。 */
+    /** 净化光环（Equipoise Halo）：头盔位护甲，穿戴后外显；20护甲/20韧性/80%击退抗性；W24 起无自带附魔。 */
     public static Item equipoiseHalo;
 
     /** 生命转换令牌（Life Conversion Token）：右键打开角色切换 GUI；贴图 ls\17.png。 */
@@ -104,13 +100,12 @@ public final class ModItems {
         // 净化光环：头盔位可装备（EQUIPPABLE 组件，右键自动穿戴）；
         // W19 去掉 assetId → 不再走护甲贴图层，改为“头戴物品模型”（models/item + display.head），
         // 外显是一枚悬浮的发光环而不是头盔贴图；20 护甲 / 20 韧性 / 80% 击退抗性；
-        // 自带附魔（延迟组件，随注册表就绪后解析）；火焰免疫 + 不可破坏（base）
+        // W24 起不再自带任何附魔（旧存档里已带附魔组件的光环不主动清洗）；
+        // 火焰免疫 + 不可破坏（base）
         equipoiseHalo = registerItem("equipoise_halo",
                 base(new Item.Properties().stacksTo(1)
                         .attributes(haloModifiers())
-                        .component(DataComponents.EQUIPPABLE, haloEquippable())
-                        .delayedComponent(DataComponents.ENCHANTMENTS,
-                                lookup -> haloEnchantments(lookup))));
+                        .component(DataComponents.EQUIPPABLE, haloEquippable())));
 
         // 生命转换令牌：右键打开角色切换 GUI（默认/魔法体/特殊-icefair）；
         // 火焰免疫 + 不可破坏（同净化系列）；模型/手持样式同起源令牌；贴图 ls\17.png
@@ -180,22 +175,6 @@ public final class ModItems {
                 .setDispensable(true)
                 .setSwappable(true)
                 .build();
-    }
-
-    /**
-     * 净化光环自带附魔：水下速掘 I、保护 50、爆炸保护 50、火焰保护 50、弹射物保护 50、水下呼吸 X。
-     * 附魔注册表是数据驱动（世界加载后才可用），故用延迟组件在注册表就绪时解析持有者。
-     */
-    private static ItemEnchantments haloEnchantments(HolderLookup.Provider lookup) {
-        HolderLookup.RegistryLookup<Enchantment> enchantments = lookup.lookupOrThrow(Registries.ENCHANTMENT);
-        ItemEnchantments.Mutable mutable = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        mutable.set(enchantments.getOrThrow(Enchantments.AQUA_AFFINITY), 1);
-        mutable.set(enchantments.getOrThrow(Enchantments.PROTECTION), 50);
-        mutable.set(enchantments.getOrThrow(Enchantments.BLAST_PROTECTION), 50);
-        mutable.set(enchantments.getOrThrow(Enchantments.FIRE_PROTECTION), 50);
-        mutable.set(enchantments.getOrThrow(Enchantments.PROJECTILE_PROTECTION), 50);
-        mutable.set(enchantments.getOrThrow(Enchantments.RESPIRATION), 10);
-        return mutable.toImmutable();
     }
 
     private static Item registerItem(String id, Item.Properties properties) {

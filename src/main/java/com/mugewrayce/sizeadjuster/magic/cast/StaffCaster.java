@@ -17,6 +17,7 @@ import com.mugewrayce.sizeadjuster.magic.MagicType;
 import com.mugewrayce.sizeadjuster.magic.SoundFx;
 import com.mugewrayce.sizeadjuster.magic.exam.ExamAttack;
 import com.mugewrayce.sizeadjuster.magic.mana.ManaService;
+import com.mugewrayce.sizeadjuster.util.StaffSync;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,7 +46,8 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>点式：按下进入蓄力，<b>立刻在法杖前悬停一颗同色魔法球</b>（W19），松手用同一颗球射出；
- *       不足 10 tick 按原数值，满 10 tick 伤害 {@code ceil(base × 1.1)}；</li>
+ *       不足 10 tick 按原数值，满 10 tick 伤害 {@code ceil(base × 1.1)}；W24 起“蓄力满 + 非治疗”
+ *       的球命中方块时还会在命中点爆炸（半径 2.0、不破坏方块），命中生物不爆炸；</li>
  *   <li>魔法阵（非防御）：按下蓄力，满 10 tick 才生成并保留 30 秒，不足 10 tick 不生成也不扣启动耗魔；</li>
  *   <li>单发线式 / 技能：右键一次性；</li>
  *   <li>持续线式 / 普通防御：按住；持续线式每刻一点，防御阵每刻维持；</li>
@@ -70,6 +72,10 @@ public final class StaffCaster {
     }
 
     public static InteractionResult use(Level level, Player player, InteractionHand hand) {
+        // W24：施法前兜底——玩家身上带着同编号有效学习证时，先把这把法杖的条目按证刷新一次
+        if (level instanceof ServerLevel && player instanceof ServerPlayer serverPlayer) {
+            StaffSync.refreshFromCarried(serverPlayer, player.getMainHandItem());
+        }
         Selection selection = Selection.read(player.getMainHandItem());
         if (selection == null) {
             return InteractionResult.SUCCESS;
@@ -248,6 +254,8 @@ public final class StaffCaster {
                 damage = (float) Math.ceil(damage * 1.1F);
             }
             orb.setDamage(damage);
+            // W24：只有蓄力满的点式、非治疗伤害球，命中方块才爆炸
+            orb.setExplodeOnBlock(charged && selection.type() != MagicType.HEAL);
         }
         Vec3 look = player.getLookAngle().normalize();
         orb.setPos(player.getEyePosition().subtract(0.0, 0.1, 0.0));
@@ -286,7 +294,7 @@ public final class StaffCaster {
         if (charged) {
             damage = (float) Math.ceil(damage * 1.1F);
         }
-        spawnDamageBolt(level, player, color, MagicBoltEntity.KIND_POINT, damage, false);
+        spawnDamageBolt(level, player, color, MagicBoltEntity.KIND_POINT, damage, false, charged);
     }
 
     public static void clearPlayer(UUID playerId) {
@@ -311,7 +319,7 @@ public final class StaffCaster {
                         MagicNumbers.pointHeal(selection.level()), selection.level());
             } else {
                 spawnDamageBolt(level, player, color, MagicBoltEntity.KIND_POINT,
-                        MagicNumbers.pointDamage(selection.level()), false);
+                        MagicNumbers.pointDamage(selection.level()), false, false);
             }
             return;
         }
@@ -377,13 +385,15 @@ public final class StaffCaster {
     }
 
     private static void spawnDamageBolt(ServerLevel level, ServerPlayer player, int color, int kind,
-                                        float damage, boolean pierce) {        Vec3 look = player.getLookAngle().normalize();
+                                        float damage, boolean pierce, boolean explodeOnBlock) {
+        Vec3 look = player.getLookAngle().normalize();
         MagicBoltEntity bolt = new MagicBoltEntity(level, player);
         bolt.setPos(player.getEyePosition().subtract(0.0, 0.1, 0.0));
         bolt.setColor(color);
         bolt.setKind(kind);
         bolt.setDamage(damage);
         bolt.setPierce(pierce);
+        bolt.setExplodeOnBlock(explodeOnBlock);
         bolt.shoot(look.x, look.y, look.z, 4.5F, 0.0F);
         level.addFreshEntity(bolt);
     }
@@ -547,6 +557,11 @@ public final class StaffCaster {
             StaffData staff = stack.getOrDefault(ModComponents.STAFF_DATA, StaffData.DEFAULT);
             StaffSelectionData selection = stack.getOrDefault(
                     ModComponents.STAFF_SELECTION_DATA, StaffSelectionData.DEFAULT);
+            // W24：未绑定法杖（boundCertNo <= 0）任何情况下都不能施法——这是服务端最后一道硬校验，
+            // 不依赖 GUI / tooltip；即使被指令写入了 entries 与选择，也一律返回 null。
+            if (staff.boundCertNo() <= 0) {
+                return null;
+            }
             if (selection.isEmpty() || staff.entries().isEmpty()) {
                 return null;
             }

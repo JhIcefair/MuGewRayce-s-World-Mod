@@ -55,6 +55,7 @@ public class MagicAttachmentTableMenu extends AbstractModMenu {
     public static final int HINT_MATERIALS = 1;
     public static final int HINT_CERT = 2;
     public static final int HINT_CERT_MISMATCH = 3;
+    /** W24 起只表示“法杖数据异常、无法绑定 / 升级”；未绑定本身已是可绑定状态。 */
     public static final int HINT_STAFF_UNBOUND = 4;
     public static final int HINT_NON_NATURAL = 5;
     public static final int HINT_NO_MANA = 6;
@@ -160,7 +161,7 @@ public class MagicAttachmentTableMenu extends AbstractModMenu {
         return this.upgradeStaff();
     }
 
-    /** 分支 A：学习证 + 已绑定法杖 → 追加/升级，不消耗、不扣魔。 */
+    /** 分支 A：学习证 + 法杖 → 首次绑定（未绑定）/ 追加与升级（已绑定），不消耗、不扣魔。 */
     private boolean upgradeStaff() {
         ItemStack source = this.slots.get(SLOT_SOURCE).getItem();
         CertData cert = source.get(ModComponents.CERT_DATA);
@@ -176,9 +177,13 @@ public class MagicAttachmentTableMenu extends AbstractModMenu {
         }
 
         StaffData staff = staffStack.getOrDefault(ModComponents.STAFF_DATA, StaffData.DEFAULT);
+        // W24：未绑定法杖（创造 / 指令给的那把）走首次绑定，不消耗学习证、不扣魔力
+        if (staff.boundCertNo() <= 0) {
+            return this.bindStaff(staffStack, staff, cert);
+        }
         if (!MagicDataRules.canUpgradeStaff(staff, cert)) {
-            if (!MagicDataRules.isValidStaff(staff) || staff.boundCertNo() <= 0) {
-                this.hintCode = HINT_STAFF_UNBOUND;
+            if (!MagicDataRules.isValidStaff(staff)) {
+                this.hintCode = HINT_STAFF_UNBOUND; // 数据异常（不是“未绑定”）
             } else if (staff.boundCertNo() != cert.no()) {
                 this.hintCode = HINT_CERT_MISMATCH;
             } else {
@@ -202,6 +207,29 @@ public class MagicAttachmentTableMenu extends AbstractModMenu {
         }
 
         staffStack.set(ModComponents.STAFF_DATA, merged);
+        this.slots.get(SLOT_TARGET).setChanged();
+        this.hintCode = HINT_NONE;
+        return true;
+    }
+
+    /**
+     * W24：首次绑定——未绑定法杖（{@code boundCertNo == 0}）+ 有效学习证。
+     *
+     * <p>不消耗学习证、不扣魔力（与“升级法杖不扣”一致）；写入学习证的编号、自然魔法条目
+     * 与默认选择。学习证里没有自然魔法条目（例如只有闪光技能）时拒绝。
+     * 法杖若被指令写入过条目，以学习证为准直接替换。</p>
+     */
+    private boolean bindStaff(ItemStack staffStack, StaffData staff, CertData cert) {
+        if (!MagicDataRules.canBindStaff(staff, cert)) {
+            this.hintCode = HINT_STAFF_UNBOUND; // 数据异常（不是“未绑定”）
+            return true;
+        }
+        if (StaffAttachRules.naturalEntries(cert.entries()).isEmpty()) {
+            this.hintCode = HINT_NON_NATURAL;
+            return true;
+        }
+        staffStack.set(ModComponents.STAFF_DATA, StaffAttachRules.bindCert(cert));
+        staffStack.set(ModComponents.STAFF_SELECTION_DATA, StaffAttachRules.defaultSelection(cert));
         this.slots.get(SLOT_TARGET).setChanged();
         this.hintCode = HINT_NONE;
         return true;

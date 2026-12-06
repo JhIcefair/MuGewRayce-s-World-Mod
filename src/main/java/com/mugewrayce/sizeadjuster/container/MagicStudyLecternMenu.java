@@ -21,6 +21,8 @@ import com.mugewrayce.sizeadjuster.menu.InfiniteSlot;
 import com.mugewrayce.sizeadjuster.menu.ModSlot;
 import com.mugewrayce.sizeadjuster.registry.BlockRegistry;
 import com.mugewrayce.sizeadjuster.registry.MenuRegistry;
+import com.mugewrayce.sizeadjuster.util.StaffSync;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -835,6 +837,10 @@ public class MagicStudyLecternMenu extends AbstractModMenu {
     private void applyCert(ItemStack certStack, CertData updated) {
         certStack.set(ModComponents.CERT_DATA, updated);
         this.slots.get(SLOT_CERT).setChanged();
+        // W24：学习证一变，玩家身上同编号的魔法杖也跟着刷新（entries 快照 + 失效的选择回退）
+        if (this.playerInventory.player instanceof ServerPlayer serverPlayer) {
+            StaffSync.syncCarried(serverPlayer, updated);
+        }
         SoundFx.at(this.playerInventory.player, SoundEvents.ENCHANTMENT_TABLE_USE, 0.6F, 1.2F);
     }
 

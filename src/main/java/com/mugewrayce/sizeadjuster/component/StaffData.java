@@ -12,8 +12,10 @@ import java.util.List;
  * 普通魔法杖数据（接口约定 §2，组件 ID {@code staff_data}）。
  *
  * <p>{@code boundCertNo} = 合成时绑定的学习证编号；{@code 0} 表示未绑定
- * （创造模式直接拿的法杖，升级会被拒绝）。{@code entries} 记录已附加的
- * 类型 / 模式 / 技能；只允许自然魔法（草案 §3.16）。</p>
+ * （创造模式直接拿的法杖，W24 起可在魔法附加台用有效学习证<b>首次绑定</b>；
+ * 未绑定时任何情况下都不能施法）。{@code entries} 记录已附加的
+ * 类型 / 模式 / 技能，只是绑定 / 同步时的快照，正常由 {@code StaffSync} 刷新；
+ * 只允许自然魔法（草案 §3.16）。</p>
  */
 public record StaffData(int boundCertNo, List<CertEntry> entries) {
 

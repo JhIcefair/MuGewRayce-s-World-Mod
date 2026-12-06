@@ -99,6 +99,14 @@ public class EquipoiseFormationEntity extends Entity {
     }
 
     public EquipoiseFormationEntity(Level level, Player owner, int formationType) {
+        this(level, (LivingEntity) owner, formationType);
+    }
+
+    /**
+     * W24：施法者泛化到 {@link LivingEntity}——没有生命的魔法体的攻击 / 防御魔法阵也用它；
+     * 玩家入口（净化法杖）保留上面的 {@link Player} 重载，行为不变。
+     */
+    public EquipoiseFormationEntity(Level level, LivingEntity owner, int formationType) {
         this(ModEntities.EQUIPOISE_FORMATION, level);
         this.ownerUuid = owner.getUUID();
         this.entityData.set(DATA_TYPE, formationType);
@@ -130,8 +138,13 @@ public class EquipoiseFormationEntity extends Entity {
 
     /** 松开后保留 30 秒并持续作用。 */
     public void startPersist() {
+        this.startPersist(PERSIST_TICKS);
+    }
+
+    /** W24：自定义保留时长（没有生命的魔法体的攻击 / 防御阵用 60 tick = 3 秒）。 */
+    public void startPersist(int ticks) {
         this.persisting = true;
-        this.persistTicksLeft = PERSIST_TICKS;
+        this.persistTicksLeft = ticks;
     }
 
     /** 初始化为 icefair 自动防御魔法阵：设定朝向（指向伤害来源方向）并重置 3 秒倒计时。 */
@@ -228,8 +241,9 @@ public class EquipoiseFormationEntity extends Entity {
         if (this.level().isClientSide()) {
             return;
         }
-        Player owner = this.level().getPlayerByUUID(this.ownerUuid);
-        if (owner == null || owner.isRemoved() || !owner.isAlive()) {
+        // W24：施法者不再限定玩家（没有生命的魔法体也会布阵），按 UUID 取任意 LivingEntity
+        Entity ownerEntity = this.ownerUuid == null ? null : this.level().getEntity(this.ownerUuid);
+        if (!(ownerEntity instanceof LivingEntity owner) || owner.isRemoved() || !owner.isAlive()) {
             this.discard();
             return;
         }
@@ -237,8 +251,12 @@ public class EquipoiseFormationEntity extends Entity {
         int type = this.getFormationType();
 
         if (type == TYPE_ICEFAIR_SHIELD) {
-            // icefair 自动防御魔法阵：独立逻辑（不依赖长按/持久期）
-            this.tickIcefairShield(owner);
+            // icefair 自动防御魔法阵：玩家专用，独立逻辑（不依赖长按/持久期）
+            if (owner instanceof Player player) {
+                this.tickIcefairShield(player);
+            } else {
+                this.discard();
+            }
             return;
         }
 
@@ -285,7 +303,7 @@ public class EquipoiseFormationEntity extends Entity {
      * W14 魔法体系阵的效果钩子（仅服务端；由 {@link MagicFormationEntity} 覆盖）。
      * 基础类为空实现。
      */
-    protected void tickMagic(Player owner) {
+    protected void tickMagic(LivingEntity owner) {
     }
 
     /**
@@ -312,7 +330,7 @@ public class EquipoiseFormationEntity extends Entity {
         this.setSize(0.5F); // 直径 0.5 格
     }
 
-    private void applyHeal(Player owner) {
+    private void applyHeal(LivingEntity owner) {
         if (this.getFormationType() == TYPE_SINGLE_HEAL) {
             EquipoiseEffects.apply(owner, EquipoiseEffects.FORMATION_DURATION_TICKS);
         } else {
@@ -322,7 +340,7 @@ public class EquipoiseFormationEntity extends Entity {
         }
     }
 
-    private void applyDamage(Player owner) {
+    private void applyDamage(LivingEntity owner) {
         float damage = 15.0F + this.random.nextInt(36); // 每秒 15~50 随机伤害
         for (LivingEntity entity : this.entitiesInRange()) {
             if (entity == owner) {

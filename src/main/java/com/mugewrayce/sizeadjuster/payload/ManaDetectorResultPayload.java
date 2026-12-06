@@ -12,10 +12,11 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * 魔力值探测器结果（S2C，W12）。
+ * 魔力值探测器结果（S2C，W12；W24 改即时回包 + HUD 显示）。
  *
- * <p>25 个 int，行优先 NW→SE；W12 占位值为 -1（界面显示 {@code --}），
- * W13 接入真实区块魔力后填 0..30000。{@code complete} 为 true 表示这次探测完成。</p>
+ * <p>25 个 int，行优先 NW→SE；早期占位值为 -1（HUD 显示 {@code --}），W13 起填真实区块魔力
+ * 0..30000。{@code complete} 为 true 表示这次探测完成；客户端由 {@code ManaDetectorHud.accept}
+ * 接收（只接受 25 个值，且只在仍手持探测器时写入）。</p>
  */
 public record ManaDetectorResultPayload(int[] values, boolean complete)
         implements CustomPacketPayload {

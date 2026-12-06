@@ -18,7 +18,6 @@ import com.mugewrayce.sizeadjuster.client.gui.MagicBookTeleportScreen;
 import com.mugewrayce.sizeadjuster.client.gui.MagicCrystalScreen;
 import com.mugewrayce.sizeadjuster.client.gui.MagicStaffScreen;
 import com.mugewrayce.sizeadjuster.client.gui.MagicStudyLecternScreen;
-import com.mugewrayce.sizeadjuster.client.gui.ManaDetectorScreen;
 import com.mugewrayce.sizeadjuster.client.gui.CrystalTableScreen;
 import com.mugewrayce.sizeadjuster.client.gui.StudyCertScreen;
 import com.mugewrayce.sizeadjuster.container.BaishanBagMenu;
@@ -129,11 +128,6 @@ public class MuGewRayceModClient implements ClientModInitializer {
             }
 
             @Override
-            public void openManaDetector() {
-                Minecraft.getInstance().setScreen(new ManaDetectorScreen());
-            }
-
-            @Override
             public void openLifeMigration() {
                 Minecraft.getInstance().setScreen(new LifeMigrationScreen());
             }
@@ -185,6 +179,7 @@ public class MuGewRayceModClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             RoleSwitchScreen.resetClientState();
             EquipoiseStaffScreen.resetClientState();
+            ManaDetectorHud.reset();
             com.mugewrayce.sizeadjuster.client.ExamHudRenderer.reset();
         });
 
@@ -224,13 +219,10 @@ public class MuGewRayceModClient implements ClientModInitializer {
                     }
                 }));
 
-        // 魔力值探测器：接收 25 个值（W12 占位为 -1，界面显示 --）
+        // 魔力值探测器 HUD（W24）：主手 / 副手手持时在物品栏上方显示 5×5，每秒即时刷新
+        ManaDetectorHud.register();
         ClientPlayNetworking.registerGlobalReceiver(ManaDetectorResultPayload.TYPE, (payload, context) ->
-                context.client().execute(() -> {
-                    if (Minecraft.getInstance().screen instanceof ManaDetectorScreen detectorScreen) {
-                        detectorScreen.acceptResult(payload.values(), payload.complete());
-                    }
-                }));
+                context.client().execute(() -> ManaDetectorHud.accept(payload.values())));
 
         // W15：考试 HUD（屏幕两行；只有发起者会收到包）
         com.mugewrayce.sizeadjuster.client.ExamHudRenderer.register();

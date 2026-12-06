@@ -2,7 +2,7 @@ package com.mugewrayce.sizeadjuster.payload;
 
 import com.mugewrayce.sizeadjuster.SizeAdjusterMod;
 import com.mugewrayce.sizeadjuster.item.MagicItems;
-import com.mugewrayce.sizeadjuster.magic.mana.ManaDetectorRequests;
+import com.mugewrayce.sizeadjuster.magic.mana.ManaProbe;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -14,11 +14,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 
 /**
- * 魔力值探测器请求（C2S，W12）。
+ * 魔力值探测器请求（C2S，W12；W24 改即时回包 + 主手或副手）。
  *
- * <p>客户端发送“按下那一刻”所在区块；服务端校验主手是探测器、中心区块与玩家
- * 当前位置不过分偏离后，在请求瞬间取样 25 个值，3 秒后回
- * {@link ManaDetectorResultPayload}。W13 才填真实值。</p>
+ * <p>客户端每秒发送一次“当前所在区块”；服务端校验主手<b>或</b>副手是探测器、中心区块与玩家
+ * 当前位置不过分偏离后，<b>立刻</b> {@link ManaProbe#sample} 并回
+ * {@link ManaDetectorResultPayload}——不再排队 3 秒、不再播音效，也不打开任何界面。</p>
  */
 public record ManaDetectorRequestPayload(int centerChunkX, int centerChunkZ)
         implements CustomPacketPayload {
@@ -49,7 +49,9 @@ public record ManaDetectorRequestPayload(int centerChunkX, int centerChunkZ)
     private static void handle(ManaDetectorRequestPayload payload, ServerPlayNetworking.Context context) {
         context.server().execute(() -> {
             ServerPlayer player = context.player();
-            if (player.getMainHandItem().getItem() != MagicItems.manaDetector) {
+            // W24：主手或副手拿着探测器都算
+            if (!player.getMainHandItem().is(MagicItems.manaDetector)
+                    && !player.getOffhandItem().is(MagicItems.manaDetector)) {
                 return;
             }
             ChunkPos current = player.chunkPosition();
@@ -57,7 +59,9 @@ public record ManaDetectorRequestPayload(int centerChunkX, int centerChunkZ)
                     || Math.abs(payload.centerChunkZ() - current.z()) > MAX_CHUNK_DISTANCE) {
                 return;
             }
-            ManaDetectorRequests.schedule(player, payload.centerChunkX(), payload.centerChunkZ());
+            // W24：请求瞬间取样、即时回包（不再排队 3 秒，也不再播音效）
+            int[] values = ManaProbe.sample(player.level(), payload.centerChunkX(), payload.centerChunkZ());
+            ServerPlayNetworking.send(player, new ManaDetectorResultPayload(values, true));
         });
     }
 }

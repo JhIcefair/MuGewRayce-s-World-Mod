@@ -10,7 +10,6 @@ import com.mugewrayce.sizeadjuster.magic.MagicParticles;
 import com.mugewrayce.sizeadjuster.magic.cast.FlashLightTracker;
 import com.mugewrayce.sizeadjuster.magic.cast.StaffCaster;
 import com.mugewrayce.sizeadjuster.magic.cast.TimePauseZone;
-import com.mugewrayce.sizeadjuster.magic.mana.ManaDetectorRequests;
 import com.mugewrayce.sizeadjuster.magic.mana.ManaLock;
 import com.mugewrayce.sizeadjuster.magic.mana.ManaStorage;
 import com.mugewrayce.sizeadjuster.magic.mana.ManaTicker;
@@ -54,6 +53,8 @@ public class SizeAdjusterMod implements ModInitializer {
         MagicParticles.register();
         // W20：水晶块的世界生成注入（configured/placed feature 走数据包，注入走 Fabric API）
         com.mugewrayce.sizeadjuster.worldgen.CrystalWorldgen.register();
+        // W24：魔法书 / 附加书 / 生命迁移石注入原版结构奖励箱
+        com.mugewrayce.sizeadjuster.loot.LootInjection.register();
         EquipoiseSwitchPayload.register();
         EquipoiseStaffItem.registerEvents();
         SizeActionPayload.register();
@@ -66,7 +67,6 @@ public class SizeAdjusterMod implements ModInitializer {
         LifeMigrationPayload.register();
         ManaDetectorRequestPayload.register();
         ManaDetectorResultPayload.register();
-        ManaDetectorRequests.register();
         RoleActionPayload.register();
         RoleStatusPayload.register();
         // W15：考试 HUD 包（S2C）+ 考试总控（tick / 死亡 / 破坏 / 停服保存）
@@ -143,7 +143,6 @@ public class SizeAdjusterMod implements ModInitializer {
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             com.mugewrayce.sizeadjuster.magic.exam.ExamManager.reset();
-            ManaDetectorRequests.clearAll();
             ManaLock.clearAll();
             ManaTicker.reset();
             TimePauseZone.clearAll();

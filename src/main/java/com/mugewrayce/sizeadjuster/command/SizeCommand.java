@@ -20,6 +20,7 @@ import static net.minecraft.commands.Commands.literal;
 /**
  * /mugewrayce 指令：
  * - size：玩家尺寸（adjust/reset/special/status）；
+ *   /mugewrayce size special <特殊组> [目标玩家]      —— 特殊尺寸组合，目前仅 icefair（W24）
  * - entity：特殊角色切换——
  *   /mugewrayce entity default [目标玩家]             —— 默认角色（完全没有任何变化）
  *   /mugewrayce entity magic [目标玩家]               —— 魔法体（物理免疫）
@@ -49,9 +50,20 @@ public class SizeCommand {
                     )
                 )
                 .then(literal("special")
-                    .executes(ctx -> executeSpecial(ctx.getSource().getPlayerOrException()))
-                    .then(argument("target", EntityArgument.player())
-                        .executes(ctx -> executeSpecial(EntityArgument.getPlayer(ctx, "target")))
+                    // W24：必须带 <特殊组>（目前只有 icefair），不再支持无参数写法
+                    .then(argument("specialId", StringArgumentType.word())
+                        .suggests((ctx, builder) -> {
+                            for (String id : SizeAttributes.SPECIAL_IDS) {
+                                builder.suggest(id);
+                            }
+                            return builder.buildFuture();
+                        })
+                        .executes(ctx -> executeSpecial(ctx.getSource().getPlayerOrException(),
+                                StringArgumentType.getString(ctx, "specialId")))
+                        .then(argument("target", EntityArgument.player())
+                            .executes(ctx -> executeSpecial(EntityArgument.getPlayer(ctx, "target"),
+                                    StringArgumentType.getString(ctx, "specialId")))
+                        )
                     )
                 )
                 .then(literal("status")
@@ -95,7 +107,7 @@ public class SizeCommand {
             )
             // 2.0.0 物品指令获取入口（草案 §14.9）：/mugewrayce itemgive <id> [数量] [目标]
             .then(ItemCommand.branch())
-            // W18：召唤没有生命的魔法体：/mugewrayce summon lifeless_magic_body [数量] [目标]
+            // W18：召唤没有生命的魔法体：/mugewrayce summon lifeless_magic_body [目标]（W24 起一次 1 只）
             .then(SummonCommand.branch())
         );
     }
@@ -134,8 +146,13 @@ public class SizeCommand {
         return 1;
     }
 
-    private static int executeSpecial(ServerPlayer player) {
-        SizeAttributes.applySpecial(player);
+    /** W24：按特殊组编号应用尺寸组合；未知编号只提示、不改属性。 */
+    private static int executeSpecial(ServerPlayer player, String specialId) {
+        if (!SizeAttributes.applySpecial(player, specialId)) {
+            player.sendSystemMessage(Component.literal(
+                    "未知特殊组：" + specialId + "（目前可选：" + String.join("/", SizeAttributes.SPECIAL_IDS) + "）"));
+            return 0;
+        }
         player.sendSystemMessage(Component.literal("已应用特殊组合"));
         return 1;
     }

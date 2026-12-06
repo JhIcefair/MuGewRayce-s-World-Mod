@@ -1,9 +1,11 @@
 package com.mugewrayce.sizeadjuster.entity;
 
 import com.mugewrayce.sizeadjuster.item.MagicItems;
+import com.mugewrayce.sizeadjuster.magic.MagicPalette;
 import com.mugewrayce.sizeadjuster.magic.cast.StaffCaster;
 import com.mugewrayce.sizeadjuster.magic.exam.ExamAttack;
 import com.mugewrayce.sizeadjuster.magic.mana.ManaService;
+import com.mugewrayce.sizeadjuster.util.PlayerRoles;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
@@ -23,11 +25,12 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
 
 /**
- * 没有生命的魔法体（W08 内容层 → W13 生成/击杀数值）。
+ * 没有生命的魔法体（W08 内容层 → W13 生成/击杀数值 → W24 战斗行为）。
  *
  * <p>共同规则见 {@link AbstractMagicBodyEntity}：只受魔法伤害、物理投射物穿透。
  * W13 补：</p>
@@ -38,6 +41,10 @@ import java.util.EnumSet;
  *       {@code final}，不能用 override）+ 向所在区块<b>释放 800 魔力</b>；</li>
  *   <li>尺寸 0.5x~1.5x 仍由构造函数随机（W08 已有）。</li>
  * </ul>
+ *
+ * <p>W24：施法不再只有点式——每次冷却结束按 <b>点式 45% / 单发线式 25% / 持续线式 10% /
+ * 攻击魔法阵 20%</b> 选模式；受击结算成功后 <b>25%</b> 概率进入 3 秒防御（并生成可见防御阵），
+ * 防御期间除 {@code /kill} 一类的强制处决外完全免伤。</p>
  */
 public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
 
@@ -52,13 +59,39 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
 
     /** W19：自发魔法攻击的射程（格）。 */
     private static final double CAST_RANGE = 16.0D;
-    /** W19：两发魔法弹的间隔（tick，3 秒）。 */
+    /** W19：两次施法的间隔（tick，3 秒）。 */
     private static final int CAST_INTERVAL_TICKS = 60;
-    /** W19：每发魔法弹的伤害。 */
-    private static final float CAST_DAMAGE = 4.0F;
+
+    /** W24：四种模式的累计权重（点式 45% / 单发线式 25% / 持续线式 10% / 攻击阵 20%）。 */
+    private static final float MODE_POINT_CHANCE = 0.45F;
+    private static final float MODE_LINE_SINGLE_CHANCE = 0.25F;
+    private static final float MODE_LINE_SUSTAINED_CHANCE = 0.10F;
+
+    /** W24：点式伤害（沿用原 4.0）。 */
+    private static final float POINT_DAMAGE = 4.0F;
+    /** W24：单发线式 3 发小散射，每发 2.0（合计 6.0）。 */
+    private static final int LINE_SINGLE_ORBS = 3;
+    private static final float LINE_SINGLE_ORB_DAMAGE = 2.0F;
+    /** W24：持续线式每 tick 0.4、共 20 tick（合计 8.0）。 */
+    private static final float LINE_SUSTAINED_DAMAGE = 0.4F;
+    private static final int LINE_SUSTAINED_TICKS = 20;
+    /** W24：攻击魔法阵每秒 2.0、持续 3 秒（合计 6.0）。 */
+    private static final float FORMATION_DAMAGE = 2.0F;
+    /**
+     * W24：攻击阵保留 tick。60 tick 的作用期（第 20/40/60 tick 各结算一次）；
+     * 多留 1 tick，避免第 3 次每秒伤害正好赶上移除。
+     */
+    private static final int FORMATION_PERSIST_TICKS = 61;
+    private static final float FORMATION_SIZE = 3.0F;
+    /** W24：受击 25% 进入 3 秒防御。 */
+    private static final float DEFENSE_CHANCE = 0.25F;
+    private static final int DEFENSE_TICKS = 60;
 
     /** W19：普通魔法水晶掉落率（固定 1 个，不吃抢夺）。 */
     private static final float CRYSTAL_DROP_CHANCE = 0.10F;
+
+    /** W24：防御剩余 tick（运行期，不存档）。 */
+    private int defenseTicks;
 
     public LifelessMagicBodyEntity(EntityType<? extends LifelessMagicBodyEntity> type, Level level) {
         super(type, level);
@@ -112,9 +145,98 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
     }
 
     @Override
+    public void tick() {
+        super.tick();
+        if (!this.level().isClientSide() && this.defenseTicks > 0) {
+            this.defenseTicks--;
+        }
+    }
+
+    /**
+     * W24：受击结算。
+     *
+     * <p>防御 3 秒内（且不是强制处决）完全免伤；否则正常受伤，并在仍存活时按 25% 概率进入防御：
+     * 接下来 3 秒免伤，并在视线前生成一面可见的防御魔法阵。防御阵本身只做视觉 / 投射物拦截，
+     * 不依赖玩家专用的 {@code ACTIVE_DEFENSE}。</p>
+     */
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (this.defenseTicks > 0 && !PlayerRoles.isForcedKill(source)) {
+            return false;
+        }
+        boolean hurt = super.hurtServer(level, source, amount);
+        if (hurt && this.isAlive() && this.defenseTicks <= 0
+                && this.random.nextFloat() < DEFENSE_CHANCE) {
+            this.defenseTicks = DEFENSE_TICKS;
+            this.spawnDefenseFormation(level);
+        }
+        return hurt;
+    }
+
+    /** W24：在视线前 0.5 格生成一面 3 秒的防御阵（每 tick 跟随视线，见 MagicFormationEntity）。 */
+    private void spawnDefenseFormation(ServerLevel level) {
+        MagicFormationEntity formation = new MagicFormationEntity(level, this,
+                EquipoiseFormationEntity.TYPE_MAGIC_DEFENSE, 0);
+        formation.setPos(this.getEyePosition().add(this.getLookAngle()
+                .scale(EquipoiseFormationEntity.DEFENSE_DISTANCE)));
+        formation.setYRot(this.getYRot());
+        formation.setXRot(this.getXRot());
+        formation.setSize(3.0F);
+        formation.startPersist(DEFENSE_TICKS);
+        level.addFreshEntity(formation);
+    }
+
+    /** W24：在目标脚下生成攻击魔法阵（2.0/秒、3 秒，不伤害同类魔法体）。 */
+    private void castAttackFormation(ServerLevel level, LivingEntity target) {
+        MagicFormationEntity formation = new MagicFormationEntity(level, this,
+                EquipoiseFormationEntity.TYPE_MAGIC_GROUP_ATTACK, 0, FORMATION_DAMAGE);
+        formation.setPos(target.getX(), target.getY() + 0.02, target.getZ());
+        formation.setSize(FORMATION_SIZE);
+        formation.startPersist(FORMATION_PERSIST_TICKS);
+        level.addFreshEntity(formation);
+    }
+
+    /** W24：单发线式——3 发小散射，每发 2.0、各自无视无敌帧。 */
+    private void castLineSingle(ServerLevel level, LivingEntity target) {
+        Vec3 from = this.getEyePosition().subtract(0.0, 0.2, 0.0);
+        Vec3 base = target.getEyePosition().subtract(from);
+        if (base.lengthSqr() < 1.0E-6D) {
+            return;
+        }
+        base = base.normalize();
+        for (int i = 0; i < LINE_SINGLE_ORBS; i++) {
+            // 垂直方向 -0.06 / 0 / +0.06 的小散射
+            double spread = (i - 1) * 0.06D;
+            Vec3 direction = new Vec3(base.x, base.y + spread, base.z).normalize();
+            MagicBoltEntity bolt = new MagicBoltEntity(level, this);
+            bolt.setPos(from);
+            bolt.setColor(MagicPalette.NATURAL);
+            bolt.setKind(MagicBoltEntity.KIND_LINE);
+            bolt.setDamage(LINE_SINGLE_ORB_DAMAGE);
+            bolt.setBypassInvulnerability(true);
+            bolt.shoot(direction.x, direction.y, direction.z, 2.0F, 0.0F);
+            level.addFreshEntity(bolt);
+        }
+    }
+
+    /** W24：持续线式的一发穿透弹（0.4/tick）。 */
+    private void fireSustainedBolt(ServerLevel level, Vec3 direction) {
+        Vec3 from = this.getEyePosition().subtract(0.0, 0.2, 0.0);
+        MagicBoltEntity bolt = new MagicBoltEntity(level, this);
+        bolt.setPos(from);
+        bolt.setColor(MagicPalette.NATURAL);
+        bolt.setKind(MagicBoltEntity.KIND_LINE);
+        bolt.setDamage(LINE_SUSTAINED_DAMAGE);
+        bolt.setPierce(true);
+        bolt.setBypassInvulnerability(true);
+        bolt.shoot(direction.x, direction.y, direction.z, 4.5F, 0.0F);
+        level.addFreshEntity(bolt);
+    }
+
+    @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        // W19：先放魔法，再近战（16 格内每 3 秒一发点式魔法弹；贴脸时仍会挥击）
+        // W19：先放魔法，再近战（16 格内每 3 秒一次施法；贴脸时仍会挥击）
         this.goalSelector.addGoal(1, new LifelessCastGoal(this));
         this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0, false));
         this.goalSelector.addGoal(7, new RandomStrollGoal(this, 0.8));
@@ -131,7 +253,9 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
     }
 
     /**
-     * W19/W20：没有生命的魔法体也会用魔法——目标在 16 格内时每 3 秒放一发点式魔法弹。
+     * W19/W20/W24：没有生命的魔法体也会用魔法——目标在 16 格内时每 3 秒施法一次，
+     * 模式按 {@link #MODE_POINT_CHANCE} / {@link #MODE_LINE_SINGLE_CHANCE} /
+     * {@link #MODE_LINE_SUSTAINED_CHANCE} 的累计权重随机。
      *
      * <p>目标来自 {@link NearestAttackableTargetGoal}（不另写搜索）；只占 LOOK 旗标，
      * 与近战 / 游走互不阻塞。冷却只存在 goal 实例里，不写存档。</p>
@@ -143,6 +267,10 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
 
         private final LifelessMagicBodyEntity body;
         private int cooldown;
+        /** W24：持续线式剩余 tick（0 = 未在持续施法）。 */
+        private int sustainedTicksLeft;
+        private Vec3 sustainedDirection = Vec3.ZERO;
+        private LivingEntity sustainedTarget;
 
         private LifelessCastGoal(LifelessMagicBodyEntity body) {
             this.body = body;
@@ -151,7 +279,7 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
 
         @Override
         public boolean canUse() {
-            return this.castTarget() != null;
+            return this.sustainedTicksLeft > 0 || this.castTarget() != null;
         }
 
         @Override
@@ -166,6 +294,10 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
 
         @Override
         public void tick() {
+            if (this.sustainedTicksLeft > 0) {
+                this.tickSustained();
+                return;
+            }
             LivingEntity target = this.castTarget();
             if (target == null) {
                 return;
@@ -176,8 +308,53 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
                 return;
             }
             this.cooldown = CAST_INTERVAL_TICKS;
-            if (this.body.level() instanceof ServerLevel serverLevel) {
-                StaffCaster.castTrialAttack(serverLevel, this.body, target, ExamAttack.POINT, CAST_DAMAGE);
+            this.cast(target);
+        }
+
+        /** W24：按权重选模式（点式 45% / 单发线式 25% / 持续线式 10% / 攻击魔法阵 20%）。 */
+        private void cast(LivingEntity target) {
+            if (!(this.body.level() instanceof ServerLevel level)) {
+                return;
+            }
+            float roll = this.body.getRandom().nextFloat();
+            if (roll < MODE_POINT_CHANCE) {
+                StaffCaster.castTrialAttack(level, this.body, target, ExamAttack.POINT, POINT_DAMAGE);
+            } else if (roll < MODE_POINT_CHANCE + MODE_LINE_SINGLE_CHANCE) {
+                this.body.castLineSingle(level, target);
+            } else if (roll < MODE_POINT_CHANCE + MODE_LINE_SINGLE_CHANCE + MODE_LINE_SUSTAINED_CHANCE) {
+                this.startSustained(target);
+            } else {
+                this.body.castAttackFormation(level, target);
+            }
+        }
+
+        /** W24：持续线式——锁定方向，1 秒内每 tick 一发；起手当 tick 就发第一发。 */
+        private void startSustained(LivingEntity target) {
+            Vec3 from = this.body.getEyePosition().subtract(0.0, 0.2, 0.0);
+            Vec3 direction = target.getEyePosition().subtract(from);
+            if (direction.lengthSqr() < 1.0E-6D) {
+                return;
+            }
+            this.sustainedDirection = direction.normalize();
+            this.sustainedTarget = target;
+            this.sustainedTicksLeft = LINE_SUSTAINED_TICKS;
+            this.tickSustained();
+        }
+
+        /** 持续线式每 tick：目标死亡 / 超出射程即提前结束。 */
+        private void tickSustained() {
+            LivingEntity target = this.sustainedTarget;
+            if (target == null || !target.isAlive() || this.body.isRemoved()
+                    || this.body.distanceToSqr(target) > CAST_RANGE * CAST_RANGE) {
+                this.sustainedTicksLeft = 0;
+                this.sustainedTarget = null;
+                return;
+            }
+            if (this.body.level() instanceof ServerLevel level) {
+                this.body.fireSustainedBolt(level, this.sustainedDirection);
+            }
+            if (--this.sustainedTicksLeft <= 0) {
+                this.sustainedTarget = null;
             }
         }
 

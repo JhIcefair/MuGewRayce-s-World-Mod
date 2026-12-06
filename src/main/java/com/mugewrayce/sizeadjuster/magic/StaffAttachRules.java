@@ -13,6 +13,9 @@ import java.util.List;
  *
  * <p>只做数据变换，不读 GUI、不扣魔力、不消耗物品；服务端菜单负责判定与消耗。
  * 法杖只能附加自然魔法（草案 §3.16）；起源 / 净化条目一律过滤。</p>
+ *
+ * <p>W24：法杖的 {@code entries} 是快照，学习证变化后由 {@code util.StaffSync} 调
+ * {@link #sync} 刷新，而不是要求玩家再放一次附加台。</p>
  */
 public final class StaffAttachRules {
 
@@ -79,6 +82,22 @@ public final class StaffAttachRules {
             }
         }
         return new StaffData(staff.boundCertNo(), merged);
+    }
+
+    /**
+     * W24：按学习证刷新已绑定法杖的条目快照。
+     *
+     * <p>编号不一致 / 任一为 null / {@code boundCertNo <= 0} 时原样返回（未绑定法杖由附加台
+     * 首次绑定，不在这里改编号）。刷新结果以学习证的自然魔法条目为准，只升不降的同条目
+     * 合并交给 {@link #merge}；本方法用于“证变了，法杖跟着变”。</p>
+     */
+    public static StaffData sync(StaffData staff, CertData cert) {
+        if (staff == null || cert == null
+                || staff.boundCertNo() <= 0
+                || staff.boundCertNo() != cert.no()) {
+            return staff;
+        }
+        return new StaffData(staff.boundCertNo(), naturalEntries(cert.entries()));
     }
 
     /** 合并前后是否有条目变化（用于“没有可附加的新内容”）。 */

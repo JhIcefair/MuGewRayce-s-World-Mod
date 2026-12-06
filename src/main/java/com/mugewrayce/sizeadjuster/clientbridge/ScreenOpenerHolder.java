@@ -46,10 +46,6 @@ public final class ScreenOpenerHolder {
         }
 
         @Override
-        public void openManaDetector() {
-        }
-
-        @Override
         public void openLifeMigration() {
         }
     };
@@ -98,10 +94,6 @@ public final class ScreenOpenerHolder {
 
     public static void openStudyCert() {
         opener.openStudyCert();
-    }
-
-    public static void openManaDetector() {
-        opener.openManaDetector();
     }
 
     public static void openLifeMigration() {
