@@ -25,6 +25,7 @@ import com.mugewrayce.sizeadjuster.payload.RoleStatusPayload;
 import com.mugewrayce.sizeadjuster.payload.SizeActionPayload;
 import com.mugewrayce.sizeadjuster.payload.SizeStatusPayload;
 import com.mugewrayce.sizeadjuster.payload.StaffModePayload;
+import com.mugewrayce.sizeadjuster.payload.StaffSyncPayload;
 import com.mugewrayce.sizeadjuster.registry.ModRegistry;
 import com.mugewrayce.sizeadjuster.switchitem.EquipoiseSwitchPayload;
 import com.mugewrayce.sizeadjuster.util.PlayerRoles;
@@ -61,6 +62,7 @@ public class SizeAdjusterMod implements ModInitializer {
         SizeStatusPayload.register();
         StaffModePayload.register();
         MagicStaffSelectionPayload.register();
+        StaffSyncPayload.register();
         CrystalSettingsPayload.register();
         MagicBookSettingsPayload.register();
         MagicBookCastPayload.register();
