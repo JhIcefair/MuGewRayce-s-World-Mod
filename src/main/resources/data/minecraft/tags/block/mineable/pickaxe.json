@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "mugewrayce-mod:crystal_block"
+    "mugewrayce-mod:crystal_block",
+    "mugewrayce-mod:perception_crystal"
   ]
 }

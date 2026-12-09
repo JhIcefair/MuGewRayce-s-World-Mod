@@ -8,6 +8,7 @@ import com.mugewrayce.sizeadjuster.block.MagicAggregationTableBlock;
 import com.mugewrayce.sizeadjuster.block.MagicAttachmentTableBlock;
 import com.mugewrayce.sizeadjuster.block.MagicStudyLecternBlock;
 import com.mugewrayce.sizeadjuster.block.ModBlockEntities;
+import com.mugewrayce.sizeadjuster.block.PerceptionCrystalBlock;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -42,6 +43,8 @@ public final class BlockRegistry {
     public static Block CRYSTAL_BLOCK;
     /** W20：水晶拆合台（水平四朝向、木系音效）。 */
     public static Block CRYSTAL_TABLE;
+    /** W25：感知水晶（8×12×8 非完整方块，右键读熟练度）。 */
+    public static Block PERCEPTION_CRYSTAL;
 
     public static Item MAGIC_STUDY_LECTERN_ITEM;
     public static Item MAGIC_ATTACHMENT_TABLE_ITEM;
@@ -49,6 +52,7 @@ public final class BlockRegistry {
     public static Item ADVANCED_MAGIC_STUDY_LECTERN_ITEM;
     public static Item CRYSTAL_BLOCK_ITEM;
     public static Item CRYSTAL_TABLE_ITEM;
+    public static Item PERCEPTION_CRYSTAL_ITEM;
 
     private BlockRegistry() {
     }
@@ -67,6 +71,14 @@ public final class BlockRegistry {
                         .sound(SoundType.AMETHYST),
                 CrystalBlock::new);
         CRYSTAL_TABLE = registerBlock("crystal_table", CrystalTableBlock::new);
+        // W25：感知水晶（硬度 1.5 / 抗爆 6 / 镐类可挖 / 紫水晶音效 / 不发光 / 非完整方块）
+        PERCEPTION_CRYSTAL = registerBlock("perception_crystal",
+                BlockBehaviour.Properties.of()
+                        .strength(1.5F, 6.0F)
+                        .requiresCorrectToolForDrops()
+                        .sound(SoundType.AMETHYST)
+                        .noOcclusion(),
+                PerceptionCrystalBlock::new);
 
         MAGIC_STUDY_LECTERN_ITEM = registerBlockItem("magic_study_lectern", MAGIC_STUDY_LECTERN);
         MAGIC_ATTACHMENT_TABLE_ITEM = registerBlockItem("magic_attachment_table", MAGIC_ATTACHMENT_TABLE);
@@ -75,6 +87,7 @@ public final class BlockRegistry {
                 "advanced_magic_study_lectern", ADVANCED_MAGIC_STUDY_LECTERN);
         CRYSTAL_BLOCK_ITEM = registerBlockItem("crystal_block", CRYSTAL_BLOCK);
         CRYSTAL_TABLE_ITEM = registerBlockItem("crystal_table", CRYSTAL_TABLE);
+        PERCEPTION_CRYSTAL_ITEM = registerBlockItem("perception_crystal", PERCEPTION_CRYSTAL);
 
         ModBlockEntities.register();
     }
