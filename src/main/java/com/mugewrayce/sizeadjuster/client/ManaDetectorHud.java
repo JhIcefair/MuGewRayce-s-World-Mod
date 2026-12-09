@@ -128,6 +128,10 @@ public final class ManaDetectorHud {
             reset();
             return;
         }
+        if (!ManaDetectorSettings.zoneEnabled()) {
+            // 关掉富集区探测后旧目标不再保留，重新开启必须重新右键
+            zoneTarget = null;
+        }
         wasHeld = true;
         if (!ManaDetectorSettings.hudEnabled()) {
             // W25：HUD 总开关关闭 —— 不显示、不发请求；富集区指向保留
@@ -201,6 +205,9 @@ public final class ManaDetectorHud {
     }
 
     private static void renderZone(GuiGraphicsExtractor graphics, Minecraft minecraft) {
+        if (!ManaDetectorSettings.zoneEnabled()) {
+            return;
+        }
         BlockPos target = zoneTarget;
         if (target == null || minecraft.player == null) {
             return;
