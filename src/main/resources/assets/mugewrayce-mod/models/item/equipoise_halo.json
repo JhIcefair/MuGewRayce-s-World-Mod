@@ -1,5 +1,6 @@
 {
   "credit": "Made with Blockbench",
+  "gui_light": "front",
   "textures": {
     "0": "mugewrayce-mod:item/equipoise_halo",
     "particle": "mugewrayce-mod:item/equipoise_halo"
