@@ -36,6 +36,12 @@ public interface ScreenOpener {
     /** 打开魔法学习证查看 GUI。 */
     void openStudyCert();
 
+    /** 打开魔力值探测器设置界面（W25，主手探测器 I 键）。 */
+    void openManaDetectorSettings();
+
+    /** 客户端右键探测器：开关开启时发一次富集区探测请求（W25）。 */
+    void requestManaDetectorZoneScan();
+
     /** 打开生命迁移石 GUI。 */
     void openLifeMigration();
 }

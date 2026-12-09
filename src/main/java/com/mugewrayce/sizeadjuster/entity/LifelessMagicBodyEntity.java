@@ -42,8 +42,8 @@ import java.util.EnumSet;
  *   <li>尺寸 0.5x~1.5x 仍由构造函数随机（W08 已有）。</li>
  * </ul>
  *
- * <p>W24：施法不再只有点式——每次冷却结束按 <b>点式 45% / 单发线式 25% / 持续线式 10% /
- * 攻击魔法阵 20%</b> 选模式；受击结算成功后 <b>25%</b> 概率进入 3 秒防御（并生成可见防御阵），
+ * <p>W25：施法权重改为 <b>点式 70% / 单发线式 20% / 持续线式 3% / 攻击魔法阵 7%</b>
+ * （W24 的 45/25/10/20 作废）；受击结算成功后 <b>25%</b> 概率进入 3 秒防御（并生成可见防御阵），
  * 防御期间除 {@code /kill} 一类的强制处决外完全免伤。</p>
  */
 public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
@@ -62,10 +62,10 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
     /** W19：两次施法的间隔（tick，3 秒）。 */
     private static final int CAST_INTERVAL_TICKS = 60;
 
-    /** W24：四种模式的累计权重（点式 45% / 单发线式 25% / 持续线式 10% / 攻击阵 20%）。 */
-    private static final float MODE_POINT_CHANCE = 0.45F;
-    private static final float MODE_LINE_SINGLE_CHANCE = 0.25F;
-    private static final float MODE_LINE_SUSTAINED_CHANCE = 0.10F;
+    /** W25：四种模式的累计权重（点式 70% / 单发线式 20% / 持续线式 3% / 攻击阵 7%）。 */
+    private static final float MODE_POINT_CHANCE = 0.70F;
+    private static final float MODE_LINE_SINGLE_CHANCE = 0.20F;
+    private static final float MODE_LINE_SUSTAINED_CHANCE = 0.03F;
 
     /** W24：点式伤害（沿用原 4.0）。 */
     private static final float POINT_DAMAGE = 4.0F;
@@ -311,7 +311,7 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
             this.cast(target);
         }
 
-        /** W24：按权重选模式（点式 45% / 单发线式 25% / 持续线式 10% / 攻击魔法阵 20%）。 */
+        /** W25：按权重选模式（点式 70% / 单发线式 20% / 持续线式 3% / 攻击魔法阵 7%）。 */
         private void cast(LivingEntity target) {
             if (!(this.body.level() instanceof ServerLevel level)) {
                 return;

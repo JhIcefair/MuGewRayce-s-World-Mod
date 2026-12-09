@@ -10,22 +10,34 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
 
 /**
- * 魔力值探测器 HUD（W24；取代 W12 的界面版探测）。
+ * 魔力值探测器 HUD（W24 基础；W25 上移 + 四向旋转 + 富集区指向）。
  *
- * <p>不打开任何界面：主手<b>或</b>副手持有探测器时，在物品栏正上方显示 5×5 个区块魔力值
+ * <p>不打开任何界面：主手<b>或</b>副手持有探测器时，在物品栏上方显示 5×5 个区块魔力值
  * （行优先 NW→SE，中心格 = 玩家所在区块）。每 20 tick（1 秒）向服务端请求一次，
  * 服务端即时取样回包，因此移动后约 1 秒内网格中心换成新位置；不手持即清空、不再发包。</p>
  *
- * <p>HUD 层用 {@link HudElementRegistry#addLast}（在原版 HUD 之后绘制，保证压在物品栏上方
- * 而不是被覆盖）；只有半透明底 + 中心格浅色高亮，不新增语言键。</p>
+ * <p>W25：</p>
+ * <ul>
+ *   <li>网格整体再上移 {@link #EXTRA_LIFT}（40 px = 四个行距），不再压物品栏；</li>
+ *   <li>按玩家面向旋转排列（索引映射，不旋转矩阵，文字保持横排）：北 0°、南 180°、
+ *       东 90° 逆时针、西 270° 逆时针，使屏幕上方两行对应当前朝向前方；</li>
+ *   <li>HUD 总开关见 {@link ManaDetectorSettings}：关掉后不画 5×5、不发请求；</li>
+ *   <li>富集区指向：右键探测回包后，在屏幕中心按当前视线显示 {@code A / ^ / < / > / V}；
+ *       切物品 / 丢出 / 再拿起即清空，必须重新右键。指向不受 HUD 总开关影响。</li>
+ * </ul>
  */
 public final class ManaDetectorHud {
 
@@ -38,6 +50,9 @@ public final class ManaDetectorHud {
     private static final int CELL_H = 10;
     private static final int TOTAL_W = COLS * CELL_W;
     private static final int TOTAL_H = ROWS * CELL_H;
+
+    /** W25：整体上移 40 px（4 个行距）。 */
+    private static final int EXTRA_LIFT = 40;
 
     /** 每秒更新一次（20 tick）。 */
     private static final int REQUEST_INTERVAL_TICKS = 20;
@@ -56,6 +71,10 @@ public final class ManaDetectorHud {
 
     private static int countdown;
     private static boolean wasHeld;
+    private static ClientLevel lastLevel;
+
+    /** W25：富集区目标点（null = 没在显示）。 */
+    private static BlockPos zoneTarget;
 
     private ManaDetectorHud() {
     }
@@ -66,11 +85,13 @@ public final class ManaDetectorHud {
         ClientTickEvents.END_CLIENT_TICK.register(ManaDetectorHud::tick);
     }
 
-    /** 断开连接时清空，避免跨服务器残留。 */
+    /** 断开连接 / 换维度 / 死亡时清空，避免跨服务器残留。 */
     public static void reset() {
         Arrays.fill(VALUES, NO_VALUE);
         countdown = 0;
         wasHeld = false;
+        lastLevel = null;
+        zoneTarget = null;
     }
 
     /** 服务端即时回包（只接受 25 个值，且只在仍手持时写入）。 */
@@ -85,22 +106,46 @@ public final class ManaDetectorHud {
         System.arraycopy(values, 0, VALUES, 0, VALUES.length);
     }
 
+    /** W25：富集区回包；found=false 时清空目标（提示由接收器负责）。 */
+    public static void acceptZone(boolean found, int x, int y, int z) {
+        if (!found) {
+            zoneTarget = null;
+            return;
+        }
+        zoneTarget = new BlockPos(x, y, z);
+    }
+
     private static void tick(Minecraft minecraft) {
-        if (minecraft.player == null || !isHeld(minecraft.player)) {
+        if (minecraft.player == null) {
             reset();
             return;
         }
-        if (!wasHeld) {
-            // 刚拿起：立刻探一次，之后每秒一次
-            wasHeld = true;
-            countdown = 0;
+        if (minecraft.level != lastLevel) {
+            reset();
+            lastLevel = minecraft.level;
         }
-        if (--countdown > 0) {
+        if (!isHeld(minecraft.player)) {
+            reset();
+            return;
+        }
+        wasHeld = true;
+        if (!ManaDetectorSettings.hudEnabled()) {
+            // W25：HUD 总开关关闭 —— 不显示、不发请求；富集区指向保留
+            clearValues();
+            countdown = 0;
+            return;
+        }
+        if (countdown > 0) {
+            countdown--;
             return;
         }
         countdown = REQUEST_INTERVAL_TICKS;
         ChunkPos center = minecraft.player.chunkPosition();
         ClientPlayNetworking.send(new ManaDetectorRequestPayload(center.x(), center.z()));
+    }
+
+    private static void clearValues() {
+        Arrays.fill(VALUES, NO_VALUE);
     }
 
     private static boolean isHeld(Player player) {
@@ -113,19 +158,72 @@ public final class ManaDetectorHud {
         if (minecraft.player == null || minecraft.options.hideGui || !isHeld(minecraft.player)) {
             return;
         }
+        if (ManaDetectorSettings.hudEnabled()) {
+            renderGrid(graphics, minecraft);
+        }
+        renderZone(graphics, minecraft);
+    }
+
+    private static void renderGrid(GuiGraphicsExtractor graphics, Minecraft minecraft) {
         int x = (graphics.guiWidth() - TOTAL_W) / 2;
-        int y = graphics.guiHeight() - 22 - TOTAL_H - 4;
+        int y = graphics.guiHeight() - 22 - TOTAL_H - 4 - EXTRA_LIFT;
         graphics.fill(x - 2, y - 2, x + TOTAL_W + 2, y + TOTAL_H + 2, BACKGROUND);
         // 中心格（玩家所在区块）浅色高亮，便于对照
         graphics.fill(x + 2 * CELL_W, y + 2 * CELL_H,
                 x + 3 * CELL_W, y + 3 * CELL_H, CENTER_HIGHLIGHT);
+        Direction facing = Direction.fromYRot(minecraft.player.getYRot());
         for (int row = 0; row < ROWS; row++) {
             for (int col = 0; col < COLS; col++) {
-                int value = VALUES[row * COLS + col];
+                int value = VALUES[sourceIndex(row, col, facing)];
                 String text = value < 0 ? "--" : Integer.toString(value);
                 graphics.centeredText(minecraft.font, Component.literal(text),
                         x + col * CELL_W + CELL_W / 2, y + row * CELL_H + 1, COLOR_TEXT);
             }
         }
+    }
+
+    /**
+     * W25：屏幕格 {@code (row, col)} 对应的原始数组索引（NW→SE）。
+     *
+     * <ul>
+     *   <li>北 0°：{@code row*5 + col}；南 180°：{@code (4-row)*5 + (4-col)}；</li>
+     *   <li>东 90° 逆时针：{@code col*5 + (4-row)}；西 270° 逆时针：{@code (4-col)*5 + row}。</li>
+     * </ul>
+     * 中心格在四种朝向下都是同一个索引，旋转只改排列。
+     */
+    static int sourceIndex(int row, int col, Direction facing) {
+        return switch (facing) {
+            case SOUTH -> (4 - row) * COLS + (4 - col);
+            case EAST -> col * COLS + (4 - row);
+            case WEST -> (4 - col) * COLS + row;
+            default -> row * COLS + col;
+        };
+    }
+
+    private static void renderZone(GuiGraphicsExtractor graphics, Minecraft minecraft) {
+        BlockPos target = zoneTarget;
+        if (target == null || minecraft.player == null) {
+            return;
+        }
+        Player player = minecraft.player;
+        double dx = target.getX() + 0.5D - player.getX();
+        double dz = target.getZ() + 0.5D - player.getZ();
+        double targetYaw = Math.toDegrees(Math.atan2(-dx, dz));
+        double diff = Mth.wrapDegrees(targetYaw - player.getYRot());
+        double abs = Math.abs(diff);
+        String symbol;
+        if (abs <= 10.0D) {
+            symbol = "A";
+        } else if (abs < 45.0D) {
+            symbol = "^";
+        } else if (abs <= 135.0D) {
+            Vec3 look = player.getLookAngle();
+            double cross = look.x * dz - look.z * dx;
+            symbol = cross > 0.0D ? ">" : "<";
+        } else {
+            symbol = "V";
+        }
+        graphics.centeredText(minecraft.font, Component.literal(symbol),
+                graphics.guiWidth() / 2, graphics.guiHeight() / 2 - 4, COLOR_TEXT);
     }
 }

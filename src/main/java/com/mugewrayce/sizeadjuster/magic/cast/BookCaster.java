@@ -4,6 +4,8 @@ import com.mugewrayce.sizeadjuster.component.MagicBookData;
 import com.mugewrayce.sizeadjuster.magic.MagicNumbers;
 import com.mugewrayce.sizeadjuster.magic.SoundFx;
 import com.mugewrayce.sizeadjuster.magic.mana.ManaService;
+import com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyPool;
+import com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyService;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,7 +51,8 @@ public final class BookCaster {
             return false;
         }
         int chunks = MagicNumbers.chunkCount(data.range());
-        int cost = MagicNumbers.timePauseStartCost(chunks);
+        int cost = ProficiencyService.adjustCost(player, ProficiencyPool.FORMATION_SKILL,
+                MagicNumbers.timePauseStartCost(chunks));
         if (!pay(player, cost)) {
             return false;
         }
@@ -58,6 +61,8 @@ public final class BookCaster {
             // W19：起手音（翻开书页）+ 生效音，避免只有结算音
             SoundFx.at(player, SoundEvents.ENCHANTMENT_TABLE_USE, 0.6F, 1.0F);
             SoundFx.at(player, SoundEvents.CONDUIT_DEACTIVATE, 1.0F, 0.8F);
+            // W25：起源魔法按“技能”计入魔法阵 / 技能池（成功启动才加）
+            ProficiencyService.onCast(player, ProficiencyPool.FORMATION_SKILL);
         }
         return started;
     }
@@ -69,12 +74,15 @@ public final class BookCaster {
         double targetY = data.targetY();
         double targetZ = data.targetZ() + 0.5D;
         double distance = player.position().distanceTo(new Vec3(targetX, targetY, targetZ));
-        int cost = MagicNumbers.teleportCost(chunks, distance);
+        int cost = ProficiencyService.adjustCost(player, ProficiencyPool.FORMATION_SKILL,
+                MagicNumbers.teleportCost(chunks, distance));
         if (!pay(player, cost)) {
             return false;
         }
         teleportEntities(level, player, data.range(), targetX, targetY, targetZ);
         SoundFx.at(player, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F);
+        // W25：起源魔法按“技能”计入魔法阵 / 技能池（成功传送才加）
+        ProficiencyService.onCast(player, ProficiencyPool.FORMATION_SKILL);
         return true;
     }
 

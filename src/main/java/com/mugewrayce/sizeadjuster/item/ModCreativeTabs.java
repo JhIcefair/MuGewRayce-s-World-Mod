@@ -69,6 +69,8 @@ public final class ModCreativeTabs {
                     // W20：水晶块 + 水晶拆合台（排在四个方块物品之后）
                     output.accept(BlockRegistry.CRYSTAL_BLOCK_ITEM);
                     output.accept(BlockRegistry.CRYSTAL_TABLE_ITEM);
+                    // W25：感知水晶（排在水晶块 / 拆合台之后）
+                    output.accept(BlockRegistry.PERCEPTION_CRYSTAL_ITEM);
                 })
                 .build();
 

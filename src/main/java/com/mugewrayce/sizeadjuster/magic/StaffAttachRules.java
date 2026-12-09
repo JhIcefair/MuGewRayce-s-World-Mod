@@ -37,9 +37,9 @@ public final class StaffAttachRules {
         return List.copyOf(result);
     }
 
-    /** 合成魔法杖：绑学习证编号，并复制该证里的自然魔法条目。 */
+    /** 合成魔法杖：绑学习证编号，并复制该证里的自然魔法条目（新杖自动同步默认开）。 */
     public static StaffData bindCert(CertData cert) {
-        return new StaffData(cert.no(), naturalEntries(cert.entries()));
+        return new StaffData(cert.no(), naturalEntries(cert.entries()), true);
     }
 
     /**
@@ -81,7 +81,7 @@ public final class StaffAttachRules {
                 merged.set(existing, candidate);
             }
         }
-        return new StaffData(staff.boundCertNo(), merged);
+        return new StaffData(staff.boundCertNo(), merged, staff.autoSync());
     }
 
     /**
@@ -97,7 +97,7 @@ public final class StaffAttachRules {
                 || staff.boundCertNo() != cert.no()) {
             return staff;
         }
-        return new StaffData(staff.boundCertNo(), naturalEntries(cert.entries()));
+        return new StaffData(staff.boundCertNo(), naturalEntries(cert.entries()), staff.autoSync());
     }
 
     /** 合并前后是否有条目变化（用于“没有可附加的新内容”）。 */

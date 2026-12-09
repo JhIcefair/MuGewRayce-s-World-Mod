@@ -9,6 +9,7 @@ import com.mugewrayce.sizeadjuster.magic.CastSubMode;
 import com.mugewrayce.sizeadjuster.magic.MagicSkill;
 import com.mugewrayce.sizeadjuster.magic.MagicType;
 import com.mugewrayce.sizeadjuster.payload.MagicStaffSelectionPayload;
+import com.mugewrayce.sizeadjuster.payload.StaffSyncPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -105,6 +106,37 @@ public class MagicStaffScreen extends Screen {
                 .bounds(this.width / 2 - 60, this.rowSubY + 46, 120, 20)
                 .build());
         this.updateConfirmState();
+        this.buildSyncButtons();
+    }
+
+    /**
+     * W25：右上角两个同步按钮（自动同步开关 / 手动同步）。
+     *
+     * <p>标签用 {@code auto_sync=%s} + {@code auto_sync_on/off} 拼；状态乐观更新，
+     * 最终以服务端广播回来的组件为准。</p>
+     */
+    private void buildSyncButtons() {
+        Component state = Component.translatable(this.staff.autoSync()
+                ? "gui.mugewrayce-mod.magic_staff.auto_sync_on"
+                : "gui.mugewrayce-mod.magic_staff.auto_sync_off");
+        this.addRenderableWidget(Button.builder(
+                        Component.translatable("gui.mugewrayce-mod.magic_staff.auto_sync", state),
+                        b -> this.toggleAutoSync())
+                .bounds(this.width - 104, 8, 96, 20)
+                .build());
+        this.addRenderableWidget(Button.builder(
+                        Component.translatable("gui.mugewrayce-mod.magic_staff.manual_sync"),
+                        b -> ClientPlayNetworking.send(
+                                new StaffSyncPayload(StaffSyncPayload.ACTION_MANUAL, this.staff.autoSync())))
+                .bounds(this.width - 104, 32, 96, 20)
+                .build());
+    }
+
+    private void toggleAutoSync() {
+        boolean next = !this.staff.autoSync();
+        ClientPlayNetworking.send(new StaffSyncPayload(StaffSyncPayload.ACTION_TOGGLE_AUTO, next));
+        this.staff = new StaffData(this.staff.boundCertNo(), this.staff.entries(), next);
+        this.rebuild();
     }
 
     private void buildTypeRow() {

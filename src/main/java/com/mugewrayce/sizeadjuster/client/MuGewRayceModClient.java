@@ -18,6 +18,8 @@ import com.mugewrayce.sizeadjuster.client.gui.MagicBookTeleportScreen;
 import com.mugewrayce.sizeadjuster.client.gui.MagicCrystalScreen;
 import com.mugewrayce.sizeadjuster.client.gui.MagicStaffScreen;
 import com.mugewrayce.sizeadjuster.client.gui.MagicStudyLecternScreen;
+import com.mugewrayce.sizeadjuster.client.gui.ManaDetectorSettingsScreen;
+import com.mugewrayce.sizeadjuster.client.gui.ProficiencyScreen;
 import com.mugewrayce.sizeadjuster.client.gui.CrystalTableScreen;
 import com.mugewrayce.sizeadjuster.client.gui.StudyCertScreen;
 import com.mugewrayce.sizeadjuster.container.BaishanBagMenu;
@@ -29,6 +31,9 @@ import com.mugewrayce.sizeadjuster.entity.ModEntities;
 import com.mugewrayce.sizeadjuster.item.MagicItems;
 import com.mugewrayce.sizeadjuster.item.ModItems;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorResultPayload;
+import com.mugewrayce.sizeadjuster.payload.ManaDetectorZoneRequestPayload;
+import com.mugewrayce.sizeadjuster.payload.ManaDetectorZoneResultPayload;
+import com.mugewrayce.sizeadjuster.payload.ProficiencySnapshotPayload;
 import com.mugewrayce.sizeadjuster.payload.RoleStatusPayload;
 import com.mugewrayce.sizeadjuster.payload.SizeStatusPayload;
 import com.mugewrayce.sizeadjuster.switchitem.EquipoiseSwitchMatrix;
@@ -45,6 +50,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.texture.SimpleTexture;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
@@ -128,6 +134,25 @@ public class MuGewRayceModClient implements ClientModInitializer {
             }
 
             @Override
+            public void openManaDetectorSettings() {
+                Minecraft.getInstance().setScreen(new ManaDetectorSettingsScreen());
+            }
+
+            @Override
+            public void requestManaDetectorZoneScan() {
+                Minecraft minecraft = Minecraft.getInstance();
+                if (minecraft.player == null) {
+                    return;
+                }
+                if (!ManaDetectorSettings.zoneEnabled()) {
+                    minecraft.player.sendOverlayMessage(
+                            Component.translatable("message.mugewrayce-mod.mana_detector.zone_disabled"));
+                    return;
+                }
+                ClientPlayNetworking.send(new ManaDetectorZoneRequestPayload());
+            }
+
+            @Override
             public void openLifeMigration() {
                 Minecraft.getInstance().setScreen(new LifeMigrationScreen());
             }
@@ -171,6 +196,9 @@ public class MuGewRayceModClient implements ClientModInitializer {
                     ScreenOpenerHolder.openCrystalSettings();
                 } else if (held.getItem() == MagicItems.magicBook) {
                     ScreenOpenerHolder.openMagicBook();
+                } else if (held.getItem() == MagicItems.manaDetector) {
+                    // W25：主手探测器按 I 打开探测器设置
+                    ScreenOpenerHolder.openManaDetectorSettings();
                 }
             }
         });
@@ -219,10 +247,27 @@ public class MuGewRayceModClient implements ClientModInitializer {
                     }
                 }));
 
+        // W25：感知水晶 → 玩家魔法熟练度界面（S2C 快照，客户端只读）
+        ClientPlayNetworking.registerGlobalReceiver(ProficiencySnapshotPayload.TYPE, (payload, context) ->
+                context.client().execute(() ->
+                        Minecraft.getInstance().setScreen(new ProficiencyScreen(payload))));
+
         // 魔力值探测器 HUD（W24）：主手 / 副手手持时在物品栏上方显示 5×5，每秒即时刷新
         ManaDetectorHud.register();
         ClientPlayNetworking.registerGlobalReceiver(ManaDetectorResultPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> ManaDetectorHud.accept(payload.values())));
+        // W25：富集区探测回包（找到 → HUD 中心指向；没找到 → action bar 提示）
+        ClientPlayNetworking.registerGlobalReceiver(ManaDetectorZoneResultPayload.TYPE, (payload, context) ->
+                context.client().execute(() -> {
+                    ManaDetectorHud.acceptZone(payload.found(), payload.x(), payload.y(), payload.z());
+                    if (!payload.found()) {
+                        Minecraft minecraft = Minecraft.getInstance();
+                        if (minecraft.player != null) {
+                            minecraft.player.sendOverlayMessage(Component.translatable(
+                                    "message.mugewrayce-mod.mana_detector.zone_not_found"));
+                        }
+                    }
+                }));
 
         // W15：考试 HUD（屏幕两行；只有发起者会收到包）
         com.mugewrayce.sizeadjuster.client.ExamHudRenderer.register();

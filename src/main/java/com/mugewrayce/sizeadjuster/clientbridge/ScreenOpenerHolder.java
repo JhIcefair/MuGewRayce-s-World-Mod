@@ -46,6 +46,14 @@ public final class ScreenOpenerHolder {
         }
 
         @Override
+        public void openManaDetectorSettings() {
+        }
+
+        @Override
+        public void requestManaDetectorZoneScan() {
+        }
+
+        @Override
         public void openLifeMigration() {
         }
     };
@@ -94,6 +102,16 @@ public final class ScreenOpenerHolder {
 
     public static void openStudyCert() {
         opener.openStudyCert();
+    }
+
+    /** W25：I 键打开的探测器设置界面。 */
+    public static void openManaDetectorSettings() {
+        opener.openManaDetectorSettings();
+    }
+
+    /** W25：右键探测器时的富集区探测入口。 */
+    public static void requestManaDetectorZoneScan() {
+        opener.requestManaDetectorZoneScan();
     }
 
     public static void openLifeMigration() {
