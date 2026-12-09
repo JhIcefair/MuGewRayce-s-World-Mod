@@ -20,6 +20,8 @@ import com.mugewrayce.sizeadjuster.payload.MagicBookSettingsPayload;
 import com.mugewrayce.sizeadjuster.payload.MagicStaffSelectionPayload;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorRequestPayload;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorResultPayload;
+import com.mugewrayce.sizeadjuster.payload.ManaDetectorZoneRequestPayload;
+import com.mugewrayce.sizeadjuster.payload.ManaDetectorZoneResultPayload;
 import com.mugewrayce.sizeadjuster.payload.ProficiencySnapshotPayload;
 import com.mugewrayce.sizeadjuster.payload.RoleActionPayload;
 import com.mugewrayce.sizeadjuster.payload.RoleStatusPayload;
@@ -70,6 +72,8 @@ public class SizeAdjusterMod implements ModInitializer {
         LifeMigrationPayload.register();
         ManaDetectorRequestPayload.register();
         ManaDetectorResultPayload.register();
+        ManaDetectorZoneRequestPayload.register();
+        ManaDetectorZoneResultPayload.register();
         ProficiencySnapshotPayload.register();
         RoleActionPayload.register();
         RoleStatusPayload.register();
