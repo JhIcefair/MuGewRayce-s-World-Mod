@@ -24,12 +24,13 @@ import java.util.List;
  *
  * <p>26.1 没有“往 multi-noise 加 biome”的公开 API，只能在
  * {@link MultiNoiseBiomeSourceParameterList#MultiNoiseBiomeSourceParameterList} 构造完成时
- * 追加一个 climate 参数点：复制 {@code minecraft:lush_caves} 的点，把
- * <b>weirdness</b> 收窄到其区间的 1/10（≈ 该洞穴 climate 空间的 10%），再插到列表最前。</p>
+ * 追加 climate 参数点：复制 {@code minecraft:lush_caves} / {@code minecraft:dripstone_caves}
+ * 的点，把 <b>weirdness</b> 收窄到其区间的 1/10（≈ 对应洞穴 climate 空间的 10%），再插到列表最前。</p>
  *
- * <p>插在最前是为了让“同样距离”时先命中我们——否则原版 lush_caves 区间会吃掉整个 niche。
- * 效果是“约 10% 的 lush caves 洞穴区域变成富集洞穴”，其余仍是原版 biome；只对
- * {@link MultiNoiseBiomeSourceParameterList.Preset#OVERWORLD} 生效，下界 / 末地不受影响。</p>
+ * <p>插在最前是为了让“同样距离”时先命中我们——否则原版洞穴区间会吃掉整个 niche。
+ * 效果是“约 10% 的 lush / dripstone caves 区域变成富集洞穴”，其余仍是原版 biome；只对
+ * {@link MultiNoiseBiomeSourceParameterList.Preset#OVERWORLD} 生效，下界 / 末地不受影响。
+ * {@code deep_dark} 不替换，避免影响远古城市结构。</p>
  */
 @Mixin(MultiNoiseBiomeSourceParameterList.class)
 public abstract class CrystalRichCaveBiomeMixin {
@@ -46,17 +47,6 @@ public abstract class CrystalRichCaveBiomeMixin {
             return;
         }
         List<Pair<Climate.ParameterPoint, Holder<Biome>>> list = new ArrayList<>(this.parameters.values());
-        Climate.ParameterPoint base = null;
-        for (Pair<Climate.ParameterPoint, Holder<Biome>> pair : list) {
-            ResourceKey<Biome> key = pair.getSecond().unwrapKey().orElse(null);
-            if (key != null && key.identifier().getPath().equals("lush_caves")) {
-                base = pair.getFirst();
-                break;
-            }
-        }
-        if (base == null) {
-            return;
-        }
         Holder<Biome> biome;
         try {
             biome = getter.getOrThrow(CrystalRichCaveFeature.CRYSTAL_RICH_CAVE);
@@ -64,14 +54,32 @@ public abstract class CrystalRichCaveBiomeMixin {
             // 数据包缺失 biome JSON 时不注入，避免整世界生成失败
             return;
         }
+        // 以 lush / dripstone 两套洞穴 climate 为基准各取 1/10；deep_dark 保留给远古城市。
+        for (String basePath : new String[]{"lush_caves", "dripstone_caves"}) {
+            Climate.ParameterPoint base = null;
+            for (Pair<Climate.ParameterPoint, Holder<Biome>> pair : list) {
+                ResourceKey<Biome> key = pair.getSecond().unwrapKey().orElse(null);
+                if (key != null && key.identifier().getPath().equals(basePath)) {
+                    base = pair.getFirst();
+                    break;
+                }
+            }
+            if (base == null) {
+                continue;
+            }
+            list.add(0, Pair.of(nichePoint(base), biome));
+        }
+        this.parameters = new Climate.ParameterList<>(list);
+    }
+
+    /** 复制一个洞穴参数点，只把 weirdness 收窄到 1/10。 */
+    private static Climate.ParameterPoint nichePoint(Climate.ParameterPoint base) {
         Climate.Parameter weirdness = base.weirdness();
         long span = Math.max(1L, (weirdness.max() - weirdness.min()) / 10L);
         Climate.Parameter niche = new Climate.Parameter(weirdness.min(),
                 Math.min(weirdness.max(), weirdness.min() + span));
-        Climate.ParameterPoint point = new Climate.ParameterPoint(
+        return new Climate.ParameterPoint(
                 base.temperature(), base.humidity(), base.continentalness(), base.erosion(),
                 base.depth(), niche, base.offset());
-        list.add(0, Pair.of(point, biome));
-        this.parameters = new Climate.ParameterList<>(list);
     }
 }

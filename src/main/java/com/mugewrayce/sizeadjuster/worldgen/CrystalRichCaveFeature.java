@@ -4,7 +4,6 @@ import com.mugewrayce.sizeadjuster.SizeAdjusterMod;
 import com.mugewrayce.sizeadjuster.registry.BlockRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
@@ -52,8 +51,6 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
     private static final int EXPOSED_MAX = 16;
     private static final int BURIED_MIN = 8;
     private static final int BURIED_MAX = 12;
-    /** 每个区块扫描候选点的次数上限（避免极端地形下空转）。 */
-    private static final int CANDIDATE_TRIES = 256;
     /** 感知水晶的地面候选数上限。 */
     private static final int GROUND_SAMPLES = 48;
 
@@ -66,10 +63,6 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
         WorldGenLevel level = context.level();
         RandomSource random = context.random();
         BlockPos origin = context.origin();
-        Holder<Biome> biome = level.getBiome(origin);
-        if (!biome.is(CRYSTAL_RICH_CAVE)) {
-            return false;
-        }
         ChunkPos chunk = ChunkPos.containing(origin);
         boolean placed = false;
         if (random.nextFloat() < EXPOSED_CHANCE) {
@@ -92,6 +85,9 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
         int span = Math.max(1, maxY - minY);
         for (int attempt = 0; attempt < target * 6 && placed < target; attempt++) {
             BlockPos pos = chunkPos(random, chunk, minY, span);
+            if (!isRichBiome(level, pos)) {
+                continue;
+            }
             if (!isOreReplaceable(level.getBlockState(pos))) {
                 continue;
             }
@@ -112,27 +108,56 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
      */
     private boolean placePerceptionCrystal(WorldGenLevel level, RandomSource random, ChunkPos chunk) {
         int minY = level.getMinY() + 8;
-        int maxY = level.getMaxY() - 8;
-        int span = Math.max(1, maxY - minY);
+        // 洞穴层通常不会高过这个范围；留 192 格避免扫到地表以上的大量空气。
+        int maxY = Math.min(level.getMaxY() - 8, minY + 192);
         List<BlockPos> grounds = new ArrayList<>();
-        for (int attempt = 0; attempt < CANDIDATE_TRIES && grounds.size() < GROUND_SAMPLES; attempt++) {
-            BlockPos pos = chunkPos(random, chunk, minY, span);
-            if (!level.getBlockState(pos).isAir()) {
-                continue;
+        // 系统扫描而不是随机抽样：优先保证“有洞穴地面就必放 1 个”。
+        for (int x = chunk.getMinBlockX() + 1; x <= chunk.getMaxBlockX() - 1; x++) {
+            for (int z = chunk.getMinBlockZ() + 1; z <= chunk.getMaxBlockZ() - 1; z++) {
+                for (int y = minY; y <= maxY; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (!level.getBlockState(pos).isAir()) {
+                        continue;
+                    }
+                    if (!isGround(level.getBlockState(pos.below()))) {
+                        continue;
+                    }
+                    if (!isRichBiome(level, pos)) {
+                        continue;
+                    }
+                    grounds.add(pos);
+                    if (grounds.size() >= GROUND_SAMPLES) {
+                        break;
+                    }
+                }
+                if (grounds.size() >= GROUND_SAMPLES) {
+                    break;
+                }
             }
-            if (!isGround(level.getBlockState(pos.below()))) {
-                continue;
+            if (grounds.size() >= GROUND_SAMPLES) {
+                break;
             }
-            grounds.add(pos);
         }
         if (grounds.isEmpty()) {
             SizeAdjusterMod.LOGGER.debug("富集洞穴区块 {} 没有可用的地面点，跳过感知水晶",
                     chunk.toString());
             return false;
         }
-        BlockPos pos = grounds.get(random.nextInt(grounds.size()));
-        if (!hasHorizontalAir(level, pos)) {
+        BlockPos pos = null;
+        for (BlockPos candidate : grounds) {
+            if (hasHorizontalAir(level, candidate)) {
+                pos = candidate;
+                break;
+            }
+        }
+        if (pos == null) {
+            pos = grounds.get(random.nextInt(grounds.size()));
             openOneSide(level, random, pos);
+        }
+        if (!hasHorizontalAir(level, pos)) {
+            SizeAdjusterMod.LOGGER.debug("富集洞穴区块 {} 的感知水晶候选点无法暴露侧面，跳过",
+                    chunk.toString());
+            return false;
         }
         level.setBlock(pos, BlockRegistry.PERCEPTION_CRYSTAL.defaultBlockState(), 2);
         return true;
@@ -145,7 +170,7 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
         for (int i = 0; i < directions.length; i++) {
             BlockPos side = pos.relative(directions[(start + i) % directions.length]);
             BlockState state = level.getBlockState(side);
-            if (!state.isAir() && !state.liquid()) {
+            if (!state.isAir() && !state.is(Blocks.BEDROCK)) {
                 level.setBlock(side, Blocks.AIR.defaultBlockState(), 2);
                 return;
             }
@@ -158,6 +183,11 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
         int z = chunk.getMinBlockZ() + 1 + random.nextInt(14);
         int y = minY + random.nextInt(span);
         return new BlockPos(x, y, z);
+    }
+
+    /** 候选点必须真的在富集洞穴 biome 内，避免在区块边缘 / 地表误放。 */
+    private static boolean isRichBiome(WorldGenLevel level, BlockPos pos) {
+        return level.getBiome(pos).is(CRYSTAL_RICH_CAVE);
     }
 
     /** 可被矿团替换的方块（石 / 深板岩）。 */
