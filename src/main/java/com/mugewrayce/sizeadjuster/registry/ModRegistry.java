@@ -21,6 +21,7 @@ public final class ModRegistry {
     }
 
     public static void register() {
+        FeatureRegistry.register();
         ComponentRegistry.register();
         ModItems.register();
         BlockRegistry.register();
