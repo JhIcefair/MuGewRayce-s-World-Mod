@@ -120,7 +120,7 @@
   "gui.mugewrayce-mod.magic_aggregation_table.hint.no_mana": "该区域魔力值不足，请换位置",
   "gui.mugewrayce-mod.magic_aggregation_table.hint.output_blocked": "产物格已被占用",
   "gui.mugewrayce-mod.magic_attachment_table.craft_staff": "合成魔法杖",
-  "gui.mugewrayce-mod.magic_attachment_table.attach": "附加或升级",
+  "gui.mugewrayce-mod.magic_attachment_table.attach": "附加或绑定",
   "gui.mugewrayce-mod.magic_attachment_table.hint.materials": "材料不足",
   "gui.mugewrayce-mod.magic_attachment_table.hint.cert": "需要有效的魔法学习证",
   "gui.mugewrayce-mod.magic_attachment_table.hint.cert_mismatch": "学习证编号与法杖不匹配",

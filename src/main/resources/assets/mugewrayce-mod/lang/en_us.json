@@ -120,7 +120,7 @@
   "gui.mugewrayce-mod.magic_aggregation_table.hint.no_mana": "Not enough mana in this area; move the table",
   "gui.mugewrayce-mod.magic_aggregation_table.hint.output_blocked": "Output slot is occupied",
   "gui.mugewrayce-mod.magic_attachment_table.craft_staff": "Craft Staff",
-  "gui.mugewrayce-mod.magic_attachment_table.attach": "Attach",
+  "gui.mugewrayce-mod.magic_attachment_table.attach": "Attach or Bind",
   "gui.mugewrayce-mod.magic_attachment_table.hint.materials": "Missing materials",
   "gui.mugewrayce-mod.magic_attachment_table.hint.cert": "A valid certificate is required",
   "gui.mugewrayce-mod.magic_attachment_table.hint.cert_mismatch": "Certificate number does not match the staff",
