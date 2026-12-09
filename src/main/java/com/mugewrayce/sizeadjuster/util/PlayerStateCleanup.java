@@ -52,6 +52,7 @@ public final class PlayerStateCleanup {
         StaffCastModes.clear(id);                         // 施法模式
         ManaService.clearPlayer(id);                      // 施法轮流步数 + 区块不足锁定（W13）
         StaffCaster.clearPlayer(id);                      // W14b 持续线式 / 魔法防御阵
+        com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyService.clearPlayer(id); // W25 持续命中表
         TimePauseZone.clearPlayer(id);                    // W14b 时间暂停区域
     }
 }

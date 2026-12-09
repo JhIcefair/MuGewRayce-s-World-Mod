@@ -33,6 +33,9 @@ public final class ModDataPaths {
     /** 考试 / 试炼会话文件名（W15，接口约定 §5-3）。 */
     public static final String EXAMS_FILE_NAME = "exams.json";
 
+    /** 玩家魔法熟练度文件名（W25，接口约定 §5-4）。 */
+    public static final String PROFICIENCY_FILE_NAME = "proficiency.json";
+
     /** 旧角色文件名（世界根，迁移源）。 */
     public static final String LEGACY_ROLES_FILE_NAME = "mugewrayce_roles.json";
 
@@ -90,6 +93,16 @@ public final class ModDataPaths {
     /** {@code <data>/mugewrayce-mod/exams.json}。 */
     public static Path examsFile(Path dataRoot) {
         return dataDir(dataRoot).resolve(EXAMS_FILE_NAME);
+    }
+
+    /** {@code <world>/data/mugewrayce-mod/proficiency.json}（W25 玩家魔法熟练度）。 */
+    public static Path proficiencyFile(MinecraftServer server) {
+        return proficiencyFile(server.getWorldPath(LevelResource.DATA));
+    }
+
+    /** {@code <data>/mugewrayce-mod/proficiency.json}。 */
+    public static Path proficiencyFile(Path dataRoot) {
+        return dataDir(dataRoot).resolve(PROFICIENCY_FILE_NAME);
     }
 
     /** 与目标文件同目录的原子写临时文件（{@code xxx.json.tmp}）。 */

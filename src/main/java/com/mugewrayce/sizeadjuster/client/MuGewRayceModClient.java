@@ -18,6 +18,7 @@ import com.mugewrayce.sizeadjuster.client.gui.MagicBookTeleportScreen;
 import com.mugewrayce.sizeadjuster.client.gui.MagicCrystalScreen;
 import com.mugewrayce.sizeadjuster.client.gui.MagicStaffScreen;
 import com.mugewrayce.sizeadjuster.client.gui.MagicStudyLecternScreen;
+import com.mugewrayce.sizeadjuster.client.gui.ProficiencyScreen;
 import com.mugewrayce.sizeadjuster.client.gui.CrystalTableScreen;
 import com.mugewrayce.sizeadjuster.client.gui.StudyCertScreen;
 import com.mugewrayce.sizeadjuster.container.BaishanBagMenu;
@@ -29,6 +30,7 @@ import com.mugewrayce.sizeadjuster.entity.ModEntities;
 import com.mugewrayce.sizeadjuster.item.MagicItems;
 import com.mugewrayce.sizeadjuster.item.ModItems;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorResultPayload;
+import com.mugewrayce.sizeadjuster.payload.ProficiencySnapshotPayload;
 import com.mugewrayce.sizeadjuster.payload.RoleStatusPayload;
 import com.mugewrayce.sizeadjuster.payload.SizeStatusPayload;
 import com.mugewrayce.sizeadjuster.switchitem.EquipoiseSwitchMatrix;
@@ -218,6 +220,11 @@ public class MuGewRayceModClient implements ClientModInitializer {
                         migrationScreen.onRoleStatus(payload.role());
                     }
                 }));
+
+        // W25：感知水晶 → 玩家魔法熟练度界面（S2C 快照，客户端只读）
+        ClientPlayNetworking.registerGlobalReceiver(ProficiencySnapshotPayload.TYPE, (payload, context) ->
+                context.client().execute(() ->
+                        Minecraft.getInstance().setScreen(new ProficiencyScreen(payload))));
 
         // 魔力值探测器 HUD（W24）：主手 / 副手手持时在物品栏上方显示 5×5，每秒即时刷新
         ManaDetectorHud.register();

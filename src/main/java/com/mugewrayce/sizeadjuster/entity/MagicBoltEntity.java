@@ -3,6 +3,8 @@ package com.mugewrayce.sizeadjuster.entity;
 import com.mugewrayce.sizeadjuster.magic.MagicDamage;
 import com.mugewrayce.sizeadjuster.magic.MagicParticleOptions;
 import com.mugewrayce.sizeadjuster.magic.SoundFx;
+import com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyPool;
+import com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyService;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -59,6 +61,10 @@ public class MagicBoltEntity extends AbstractStraightProjectile {
     private boolean bypassInvulnerability;
     /** W24：命中方块时是否爆炸（只给“蓄力点式、非治疗”的伤害球置 true）。 */
     private boolean explodeOnBlock;
+    /** W25：命中生物后计入哪个熟练度池（null = 不统计；只有普通魔法杖生成的弹会置）。 */
+    private ProficiencyPool proficiencyPool;
+    /** W25：同一次施法的编号（持续线式按“castId + 目标”去重）。 */
+    private int proficiencyCastId;
     private boolean applyRegen;
     private int regenTicks;
     private int regenAmplifier;
@@ -173,6 +179,17 @@ public class MagicBoltEntity extends AbstractStraightProjectile {
         return this.explodeOnBlock;
     }
 
+    /**
+     * W25：设置命中后的熟练度归属。
+     *
+     * <p>只有普通魔法杖生成的魔法弹由 {@code StaffCaster} 置非空；魔法书 / 净化法杖 /
+     * 考试法杖的弹保持 null，不统计。持续线式用同一个 {@code castId} 保证每目标只算一次。</p>
+     */
+    public void setProficiency(ProficiencyPool pool, int castId) {
+        this.proficiencyPool = pool;
+        this.proficiencyCastId = castId;
+    }
+
     @Override
     protected boolean canHitEntity(Entity target) {
         return !this.piercedEntityIds.contains(target.getId()) && super.canHitEntity(target);
@@ -182,30 +199,40 @@ public class MagicBoltEntity extends AbstractStraightProjectile {
     protected void onHitEntity(EntityHitResult hitResult) {
         if (!this.level().isClientSide()) {
             Entity target = hitResult.getEntity();
+            LivingEntity livingTarget = target instanceof LivingEntity living ? living : null;
             // W19：点式命中音（线式每 tick 命中，不能发声，否则变成噪音）
             if (this.getKind() == KIND_POINT) {
                 SoundFx.at(this, SoundEvents.AMETHYST_CLUSTER_HIT, 0.6F, 1.4F);
             }
             if (this.healMode) {
-                if (target instanceof LivingEntity living) {
-                    living.heal(this.heal);
+                if (livingTarget != null) {
+                    livingTarget.heal(this.heal);
                     if (this.applyRegen) {
-                        living.addEffect(new MobEffectInstance(MobEffects.REGENERATION,
+                        livingTarget.addEffect(new MobEffectInstance(MobEffects.REGENERATION,
                                 this.regenTicks, this.regenAmplifier));
                     }
                 }
+                this.awardProficiency(livingTarget);
                 this.discard();
                 return;
             }
-            if (this.bypassInvulnerability && target instanceof LivingEntity living) {
-                living.invulnerableTime = 0;
+            if (this.bypassInvulnerability && livingTarget != null) {
+                livingTarget.invulnerableTime = 0;
             }
             target.hurt(MagicDamage.of((ServerLevel) this.level(), this, this.getOwner()), this.damage);
+            this.awardProficiency(livingTarget);
         }
         if (this.pierce) {
             this.piercedEntityIds.add(hitResult.getEntity().getId());
         } else {
             this.discard();
+        }
+    }
+
+    /** W25：命中生物后结算熟练度（普通法杖弹才会命中非空 pool）。 */
+    private void awardProficiency(LivingEntity target) {
+        if (this.proficiencyPool != null && target != null) {
+            ProficiencyService.onBoltHit(this.getOwner(), target, this.proficiencyPool, this.proficiencyCastId);
         }
     }
 

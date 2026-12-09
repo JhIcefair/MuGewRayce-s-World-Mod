@@ -20,6 +20,7 @@ import com.mugewrayce.sizeadjuster.payload.MagicBookSettingsPayload;
 import com.mugewrayce.sizeadjuster.payload.MagicStaffSelectionPayload;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorRequestPayload;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorResultPayload;
+import com.mugewrayce.sizeadjuster.payload.ProficiencySnapshotPayload;
 import com.mugewrayce.sizeadjuster.payload.RoleActionPayload;
 import com.mugewrayce.sizeadjuster.payload.RoleStatusPayload;
 import com.mugewrayce.sizeadjuster.payload.SizeActionPayload;
@@ -69,6 +70,7 @@ public class SizeAdjusterMod implements ModInitializer {
         LifeMigrationPayload.register();
         ManaDetectorRequestPayload.register();
         ManaDetectorResultPayload.register();
+        ProficiencySnapshotPayload.register();
         RoleActionPayload.register();
         RoleStatusPayload.register();
         // W15：考试 HUD 包（S2C）+ 考试总控（tick / 死亡 / 破坏 / 停服保存）
@@ -139,12 +141,17 @@ public class SizeAdjusterMod implements ModInitializer {
 
         // 角色持久化：服务器启动（进入/重进世界）载入，停止时再写入，保证退出重进仍保留
         ServerLifecycleEvents.SERVER_STARTED.register(RoleStore::load);
+        // W25：玩家魔法熟练度（世界存档级玩家数据，每 5 秒批量写盘）
+        ServerLifecycleEvents.SERVER_STARTED.register(
+                com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyStore::load);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             RoleStore.save(server);
+            com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyStore.save(server);
             FlashLightTracker.clearAll(server);
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             com.mugewrayce.sizeadjuster.magic.exam.ExamManager.reset();
+            com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyStore.clearAll();
             ManaLock.clearAll();
             ManaTicker.reset();
             TimePauseZone.clearAll();
@@ -162,6 +169,8 @@ public class SizeAdjusterMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             TimePauseZone.tick(server);
             FlashLightTracker.tick(server);
+            // W25：熟练度标脏后每 5 秒落盘一次
+            com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyStore.tick(server);
         });
 
         LOGGER.info("mugewrayce mod initialized.");

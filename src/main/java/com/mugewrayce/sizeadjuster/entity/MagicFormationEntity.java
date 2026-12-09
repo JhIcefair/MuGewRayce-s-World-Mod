@@ -35,24 +35,33 @@ public class MagicFormationEntity extends EquipoiseFormationEntity {
     private final int magicLevel;
     /** W24：阵法伤害覆盖；负数 = 使用 {@link MagicNumbers#formationDamage(int)}。 */
     private final float damageOverride;
+    /** W25：玩家熟练度平加（按原结算单位直接加；无熟练度 / 怪物阵法为 0）。 */
+    private final float proficiencyBonus;
     private int attackTickCounter;
     private boolean selfRegenApplied;
     private final Set<UUID> groupRegenApplied = new HashSet<>();
 
     public MagicFormationEntity(Level level, Player owner, int formationType, int magicLevel) {
-        this(level, (LivingEntity) owner, formationType, magicLevel, -1.0F);
+        this(level, (LivingEntity) owner, formationType, magicLevel, -1.0F, 0.0F);
     }
 
     public MagicFormationEntity(Level level, LivingEntity owner, int formationType, int magicLevel) {
-        this(level, owner, formationType, magicLevel, -1.0F);
+        this(level, owner, formationType, magicLevel, -1.0F, 0.0F);
     }
 
     /** W24：带伤害覆盖的构造（负数 = 用默认阵法伤害）。 */
     public MagicFormationEntity(Level level, LivingEntity owner, int formationType, int magicLevel,
                                 float damageOverride) {
+        this(level, owner, formationType, magicLevel, damageOverride, 0.0F);
+    }
+
+    /** W25：带伤害覆盖 + 熟练度平加的构造。 */
+    public MagicFormationEntity(Level level, LivingEntity owner, int formationType, int magicLevel,
+                                float damageOverride, float proficiencyBonus) {
         super(level, owner, formationType);
         this.magicLevel = MagicNumbers.clampLevel(magicLevel);
         this.damageOverride = damageOverride;
+        this.proficiencyBonus = proficiencyBonus;
     }
 
     public int getMagicLevel() {
@@ -72,13 +81,13 @@ public class MagicFormationEntity extends EquipoiseFormationEntity {
             // W24：对己治疗阵每 tick 跟到施法者脚下（与净化单体治愈阵一致），
             // 走动 / 跳跃 / 传送后阵法不会再留在原地。
             this.setPos(owner.getX(), owner.getY() + 0.02, owner.getZ());
-            owner.heal(MagicNumbers.formationHeal(this.magicLevel));
+            owner.heal(MagicNumbers.formationHeal(this.magicLevel) + this.proficiencyBonus);
             applyRegen(owner, true);
             return;
         }
         if (type == TYPE_MAGIC_GROUP_HEAL) {
             for (LivingEntity entity : this.entitiesInRange()) {
-                entity.heal(MagicNumbers.formationHeal(this.magicLevel));
+                entity.heal(MagicNumbers.formationHeal(this.magicLevel) + this.proficiencyBonus);
                 applyRegen(entity, false);
             }
             return;
@@ -95,6 +104,7 @@ public class MagicFormationEntity extends EquipoiseFormationEntity {
         float damage = this.damageOverride >= 0.0F
                 ? this.damageOverride
                 : MagicNumbers.formationDamage(this.magicLevel);
+        damage += this.proficiencyBonus;
         // W24：魔法体布下的攻击阵不伤害同类魔法体
         boolean ownerIsMagicBody = owner instanceof AbstractMagicBodyEntity;
         for (LivingEntity entity : this.entitiesInRange()) {
