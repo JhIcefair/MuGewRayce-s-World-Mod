@@ -42,14 +42,15 @@ import java.util.Set;
  * </ul>
  *
  * <p>{@link #OUR_SHARE} 是唯一的调参旋钮：因为 weirdness 噪声关于 0 对称，取 0.25 即“父 biome
- * 体积的四分之一”；W27 用户反馈群系仍然偏大，已从 0.50 调小到 0.25（目标约 4%~5% 地下洞穴）。
- * 实机覆盖率不在预期时改这个常量（0.1~0.5），不要改 depth，也不要改回“每区块随机哈希”。</p>
+ * 体积的四分之一”；W27 用户反馈群系仍然偏大，已从 0.50 调小到 0.25；W28 再调到 0.12，并配合
+ * {@code WorldGenManaGate} 把 50000 以下的区块整块裁掉。实机覆盖率不在预期时改这个常量
+ * （0.05~0.5），不要改 depth，也不要改回“每区块随机哈希”。</p>
  */
 @Mixin(MultiNoiseBiomeSourceParameterList.class)
 public abstract class CrystalRichCaveBiomeMixin {
 
-    /** 父 biome 的 weirdness 区间里，分给富集洞穴的比例（W27 从 0.50 调小到 0.25）。 */
-    private static final float OUR_SHARE = 0.25F;
+    /** 父 biome 的 weirdness 区间里，分给富集洞穴的比例（W28 从 0.25 调小到 0.12）。 */
+    private static final float OUR_SHARE = 0.12F;
 
     /** 允许拆分的父 biome（按 key path 匹配，命名空间仍是 {@code minecraft}）。 */
     private static final Set<String> PARENT_BIOMES = Set.of("lush_caves", "dripstone_caves");

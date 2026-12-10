@@ -17,7 +17,8 @@
     "ProjectileMagicHitMixin",
     "MagicWeaponDamageMixin",
     "ExamChestProtectionMixin",
-    "CrystalRichCaveBiomeMixin"
+    "CrystalRichCaveBiomeMixin",
+    "CrystalRichCaveManaGateMixin"
   ],
   "injectors": {
     "defaultRequire": 1
