@@ -380,6 +380,10 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
                 return;
             }
             this.stateTicks++;
+            // W26：冷却从施法后就开始走，选位 / 走路 / 停下的时间都算在 60 tick 里
+            if (this.cooldown > 0) {
+                this.cooldown--;
+            }
             // W26：受击必定躲避（防御阵由 hurtServer 生成，允许边躲边有防御阵）
             if (this.state != State.DODGE && this.body.consumeDodgeSignal()) {
                 this.beginDodge(target);
@@ -473,9 +477,6 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
             if (this.targetMoved(target)) {
                 this.setState(State.SEEK);
                 return;
-            }
-            if (this.cooldown > 0) {
-                this.cooldown--;
             }
             if (this.cooldown <= 0) {
                 this.anchorTargetPos = target.position();
