@@ -39,10 +39,11 @@ public final class CrystalWorldgen {
         // 保证 ChunkMap / 结构状态 / spawn 的第一次 getNoiseBiome 就能使用独立区域场
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> WorldGenManaGate.uninstall());
         SizeAdjusterMod.LOGGER.info(
-                "富集洞穴独立生成：最大直径 {} 格 / 最小直径 {} 格，纵向 {}~{}",
+                "富集洞穴独立生成：最大直径 {} 格 / 最小直径 {} 格，纵向 {}~{}，zone 概率 {}",
                 CrystalCaveZoneField.MAX_DIAMETER, CrystalCaveZoneField.MIN_DIAMETER,
-                CrystalCaveZoneField.MIN_Y, CrystalCaveZoneField.MAX_Y);
-        SizeAdjusterMod.LOGGER.info("感知水晶：只生成在魔法水晶块上");
+                CrystalCaveZoneField.MIN_Y, CrystalCaveZoneField.MAX_Y,
+                CrystalCaveZoneField.ZONE_CHANCE);
+        SizeAdjusterMod.LOGGER.info("感知水晶：100% 生成（20%×5），只生成在魔法水晶块上");
     }
 
     private static ResourceKey<PlacedFeature> key(String id) {

@@ -35,7 +35,7 @@ import java.util.Set;
  *       用 2×2×2 的“空洞单元”制造成片缺口，再叠少量单块斑点，看起来像深暗之域的幽匿斑块 /
  *       冰封洞穴的浮冰，而不是零散几簇；</li>
  *   <li><b>埋藏簇</b>：65% 概率生成 1 簇、8~12 块；允许完全埋在石头里，作为挖矿时的补充；</li>
- *   <li><b>感知水晶</b>：每个富集区区块 <b>20%</b> 概率；每区块最多 1 个。只长在
+ *   <li><b>感知水晶</b>：每个富集区区块 <b>100%</b> 概率（20% × 5）；每区块最多 1 个。只长在
  *       “脚下是魔法水晶块、且水平有空气”的洞底点，因此生成出来必然至少一面暴露，
  *       不会长在石头 / 深板岩 / 其他方块上。</li>
  * </ul>
@@ -74,8 +74,8 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
     /** 单块斑点跳过的概率（让边缘不整齐）。 */
     private static final float SPECKLE_CHANCE = 0.03F;
 
-    /** 感知水晶：每个富集区区块的生成概率。 */
-    private static final float PERCEPTION_CHANCE = 0.20F;
+    /** 感知水晶：每个富集区区块的生成概率（20% × 5 = 100%）。 */
+    private static final float PERCEPTION_CHANCE = 1.0F;
 
     private static final Direction[] HORIZONTAL = {
             Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
@@ -225,7 +225,7 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /**
-     * W30：感知水晶 —— 每个富集区区块 20% 概率，每区块最多 1 个。
+     * W31：感知水晶 —— 每个富集区区块 100% 概率（20% × 5），每区块最多 1 个。
      *
      * <p>只从“脚下是魔法水晶块、且水平有空气”的洞底点里选；生成出来必然至少一面暴露，
      * 并且只长在魔法水晶块上，不会长在石头 / 深板岩 / 其他方块上。没有这样的点就跳过，
