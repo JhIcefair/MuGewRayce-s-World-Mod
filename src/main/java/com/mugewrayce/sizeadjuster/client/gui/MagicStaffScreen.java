@@ -37,6 +37,15 @@ public class MagicStaffScreen extends Screen {
     private static final int CONTENT_X = 120;
     private static final int ROW_GAP = 40;
 
+    /** W26：同步键宽（与 W25 一致）。 */
+    private static final int SYNC_W = 96;
+    /** W26：同步键距右边缘的距离 —— 比 W25 的 104 更靠左，避开 F3 文本。 */
+    private static final int SYNC_X_FROM_RIGHT = 260;
+    /** W26：自动同步键的 y。 */
+    private static final int SYNC_Y = 46;
+    /** W26：两个同步键的行距。 */
+    private static final int SYNC_GAP = 24;
+
     private StaffData staff;
     private boolean loaded;
 
@@ -110,25 +119,30 @@ public class MagicStaffScreen extends Screen {
     }
 
     /**
-     * W25：右上角两个同步按钮（自动同步开关 / 手动同步）。
+     * W25：两个同步按钮（自动同步开关 / 手动同步）。
      *
      * <p>标签用 {@code auto_sync=%s} + {@code auto_sync_on/off} 拼；状态乐观更新，
      * 最终以服务端广播回来的组件为准。</p>
+     *
+     * <p>W26：从右上角挪到 <b>x = width - 260、y = 46 / 70</b>，不再被 F3 的
+     * {@code Chunk / Facing / Biome} 文本遮住（1360×760 / GUI scale 2 下正好落在
+     * 截图的红框内）；宽度与行为不变。</p>
      */
     private void buildSyncButtons() {
+        int x = Math.max(8, this.width - SYNC_X_FROM_RIGHT);
         Component state = Component.translatable(this.staff.autoSync()
                 ? "gui.mugewrayce-mod.magic_staff.auto_sync_on"
                 : "gui.mugewrayce-mod.magic_staff.auto_sync_off");
         this.addRenderableWidget(Button.builder(
                         Component.translatable("gui.mugewrayce-mod.magic_staff.auto_sync", state),
                         b -> this.toggleAutoSync())
-                .bounds(this.width - 104, 8, 96, 20)
+                .bounds(x, SYNC_Y, SYNC_W, 20)
                 .build());
         this.addRenderableWidget(Button.builder(
                         Component.translatable("gui.mugewrayce-mod.magic_staff.manual_sync"),
                         b -> ClientPlayNetworking.send(
                                 new StaffSyncPayload(StaffSyncPayload.ACTION_MANUAL, this.staff.autoSync())))
-                .bounds(this.width - 104, 32, 96, 20)
+                .bounds(x, SYNC_Y + SYNC_GAP, SYNC_W, 20)
                 .build());
     }
 
