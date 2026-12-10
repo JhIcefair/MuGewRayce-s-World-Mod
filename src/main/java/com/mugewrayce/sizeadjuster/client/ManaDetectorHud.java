@@ -4,6 +4,7 @@ import com.mugewrayce.sizeadjuster.SizeAdjusterMod;
 import com.mugewrayce.sizeadjuster.item.MagicItems;
 import com.mugewrayce.sizeadjuster.magic.mana.ManaProbe;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorRequestPayload;
+import com.mugewrayce.sizeadjuster.payload.ManaDetectorZoneRequestPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -37,6 +38,9 @@ import java.util.Arrays;
  *   <li>HUD 总开关见 {@link ManaDetectorSettings}：关掉后不画 5×5、不发请求；</li>
  *   <li>富集区指向：右键探测回包后，在屏幕中心按当前视线显示 {@code A / ^ / < / > / V}
  *       （W26：抬到准星上方 24 px）；
+ *       W34：没找到时同一位置显示红色 {@code X}，并在准星下方限时显示
+ *       “附近 6400 格范围内未找到富集区”；文字 5 秒后消失，X 仍按原规则保留到
+ *       切物品 / 重扫；
  *       切物品 / 丢出 / 再拿起即清空，必须重新右键。指向不受 HUD 总开关影响。</li>
  * </ul>
  */
@@ -58,6 +62,11 @@ public final class ManaDetectorHud {
     /** W26：指向符号抬到准星上方（px）。 */
     private static final int ZONE_MARKER_LIFT = 24;
 
+    /** W34：未找到文字显示时长（tick）；5 秒后只保留 X 字符。 */
+    private static final int NOT_FOUND_TEXT_TICKS = 100;
+    /** W34：未找到文字在准星下方的偏移（px）。 */
+    private static final int NOT_FOUND_TEXT_BELOW = 12;
+
     /** 每秒更新一次（20 tick）。 */
     private static final int REQUEST_INTERVAL_TICKS = 20;
 
@@ -65,6 +74,9 @@ public final class ManaDetectorHud {
     private static final int BACKGROUND = 0x66000000;
     private static final int CENTER_HIGHLIGHT = 0x33FFFFFF;
     private static final int COLOR_TEXT = 0xFFFFFFFF;
+    /** W34：未找到的 X 用红色，文字用黄色，比普通白色更醒目。 */
+    private static final int COLOR_MISSING = 0xFFFF5555;
+    private static final int COLOR_MISSING_TEXT = 0xFFFFD24A;
 
     /** 25 个值，-1 显示 {@code --}（还没收到回包）。 */
     private static final int[] VALUES = new int[ManaProbe.SAMPLE_SIZE];
@@ -84,6 +96,10 @@ public final class ManaDetectorHud {
     private static int pendingSeq;
     /** W26：回包未到时为 true —— 不画旧目标，等新结果。 */
     private static boolean zonePending;
+    /** W34：最近一次探测没找到（显示 X + 文字）。 */
+    private static boolean zoneMissing;
+    /** W34：未找到文字剩余显示 tick；到 0 后只保留 X。 */
+    private static int notFoundTextTicks;
 
     private ManaDetectorHud() {
     }
@@ -103,6 +119,8 @@ public final class ManaDetectorHud {
         zoneTarget = null;
         pendingSeq = 0;
         zonePending = false;
+        zoneMissing = false;
+        notFoundTextTicks = 0;
     }
 
     /** 服务端即时回包（只接受 25 个值，且只在仍手持时写入）。 */
@@ -125,6 +143,8 @@ public final class ManaDetectorHud {
      */
     public static void beginZoneScan(int seq) {
         zoneTarget = null;
+        zoneMissing = false;
+        notFoundTextTicks = 0;
         pendingSeq = seq;
         zonePending = true;
     }
@@ -139,6 +159,8 @@ public final class ManaDetectorHud {
             return false;
         }
         zonePending = false;
+        zoneMissing = !found;
+        notFoundTextTicks = found ? 0 : NOT_FOUND_TEXT_TICKS;
         if (!found) {
             zoneTarget = null;
             return true;
@@ -163,10 +185,15 @@ public final class ManaDetectorHud {
         if (!ManaDetectorSettings.zoneEnabled()) {
             // 关掉富集区探测后旧目标不再保留，重新开启必须重新右键
             zoneTarget = null;
+            zoneMissing = false;
+            notFoundTextTicks = 0;
             pendingSeq = 0;
             zonePending = false;
         }
         wasHeld = true;
+        if (notFoundTextTicks > 0) {
+            notFoundTextTicks--;
+        }
         if (!ManaDetectorSettings.hudEnabled()) {
             // W25：HUD 总开关关闭 —— 不显示、不发请求；富集区指向保留
             clearValues();
@@ -239,15 +266,29 @@ public final class ManaDetectorHud {
     }
 
     private static void renderZone(GuiGraphicsExtractor graphics, Minecraft minecraft) {
-        if (!ManaDetectorSettings.zoneEnabled()) {
-            return;
-        }
-        BlockPos target = zoneTarget;
-        // W26：还在等最后一次探测的回包 —— 不画旧目标
-        if (target == null || zonePending || minecraft.player == null) {
+        if (!ManaDetectorSettings.zoneEnabled() || minecraft.player == null || zonePending) {
             return;
         }
         Player player = minecraft.player;
+        BlockPos target = zoneTarget;
+        if (target == null) {
+            // W34：没找到 —— 准星上方显示红色 X，文字在准星下方限时显示
+            if (zoneMissing) {
+                graphics.centeredText(minecraft.font, Component.literal("X"),
+                        graphics.guiWidth() / 2,
+                        graphics.guiHeight() / 2 - 4 - ZONE_MARKER_LIFT, COLOR_MISSING);
+            }
+            if (notFoundTextTicks > 0) {
+                Component text = Component.translatable(
+                        "message.mugewrayce-mod.mana_detector.zone_not_found",
+                        ManaDetectorZoneRequestPayload.SEARCH_RADIUS);
+                graphics.centeredText(minecraft.font, text,
+                        graphics.guiWidth() / 2,
+                        graphics.guiHeight() / 2 + NOT_FOUND_TEXT_BELOW,
+                        COLOR_MISSING_TEXT);
+            }
+            return;
+        }
         double dx = target.getX() + 0.5D - player.getX();
         double dz = target.getZ() + 0.5D - player.getZ();
         double targetYaw = Math.toDegrees(Math.atan2(-dx, dz));

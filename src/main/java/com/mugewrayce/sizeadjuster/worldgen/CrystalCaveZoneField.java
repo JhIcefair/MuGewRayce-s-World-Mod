@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *   <li>最小直径 {@link #MIN_DIAMETER} = 32 格（用户只指定上限，下限先取 32）；</li>
  *   <li>纵向范围 y=13~59（60 以下）；</li>
  *   <li>水平 cell 64 格，每个 cell 最多一个 zone，查 3×3 邻域即可覆盖半径 32；</li>
- *   <li>zone 生成概率 {@link #ZONE_CHANCE} = 0.015（2.1.3.3 的 0.025 再降低）；</li>
+ *   <li>zone 生成概率 {@link #ZONE_CHANCE} = 0.02；</li>
  *   <li>纯函数 + 每 quart 列缓存，世界生成 worker 线程安全。</li>
  * </ul>
  */
@@ -33,8 +33,8 @@ public final class CrystalCaveZoneField {
     private static final int MAX_RADIUS = MAX_DIAMETER / 2;
     private static final int MIN_RADIUS = MIN_DIAMETER / 2;
     private static final int CELL = 64;
-    /** 每个 64×64 cell 生成 zone 的概率；2.1.3.3 的 0.025 再降到 0.015。 */
-    public static final float ZONE_CHANCE = 0.015F;
+    /** 每个 64×64 cell 生成 zone 的概率；2.1.3.3 的 0.025 先降到 0.015，再调到 0.02。 */
+    public static final float ZONE_CHANCE = 0.02F;
     private static final int CELL_MASK = CELL - 1;
 
     private static final ThreadLocal<Cache> CACHE = ThreadLocal.withInitial(Cache::new);

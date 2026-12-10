@@ -188,7 +188,7 @@
   "gui.mugewrayce-mod.mana_detector.settings": "魔力值探测器设置",
   "gui.mugewrayce-mod.mana_detector.hud": "显示 HUD：%s",
   "gui.mugewrayce-mod.mana_detector.zone": "探测魔法水晶富集区：%s",
-  "message.mugewrayce-mod.mana_detector.zone_not_found": "附近没有富集区",
+  "message.mugewrayce-mod.mana_detector.zone_not_found": "附近%s格范围内未找到富集区",
   "message.mugewrayce-mod.mana_detector.zone_disabled": "未启用富集区探测",
   "message.mugewrayce-mod.staff_sync.done": "法杖已按学习证同步",
   "message.mugewrayce-mod.staff_sync.no_cert": "身上没有可同步的学习证",

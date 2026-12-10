@@ -9,8 +9,8 @@ import net.minecraft.world.level.Level;
  * <p>富集洞穴只允许出现在区块最大魔力值达到 {@link #THRESHOLD} 的地方：</p>
  *
  * <ul>
- *   <li>{@code >= 60000}：允许 {@code crystal_rich_cave} 的独立区域场生效；</li>
- *   <li>{@code < 60000}：不允许，区域场不返回富集群系，也不会生成富集水晶。</li>
+ *   <li>{@code >= 50000}：允许 {@code crystal_rich_cave} 的独立区域场生效；</li>
+ *   <li>{@code < 50000}：不允许，区域场不返回富集群系，也不会生成富集水晶。</li>
  * </ul>
  *
  * <p>魔力值必须和探测器 / 特征使用同一套计算：{@link ChunkManaMax#maxForSeed}，维度固定为主世界。
@@ -23,7 +23,7 @@ import net.minecraft.world.level.Level;
 public final class WorldGenManaGate {
 
     /** 区块最大魔力值达到该值才允许富集群系存在。 */
-    public static final int THRESHOLD = 60000;
+    public static final int THRESHOLD = 50000;
 
     private static volatile boolean installed;
     private static volatile long seed;
