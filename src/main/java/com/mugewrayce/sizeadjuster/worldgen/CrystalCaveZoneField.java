@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <ul>
  *   <li>最大直径 {@link #MAX_DIAMETER} = 64 格；</li>
  *   <li>最小直径 {@link #MIN_DIAMETER} = 32 格（用户只指定上限，下限先取 32）；</li>
- *   <li>纵向高度 128 格（{@link #MIN_Y}~{@link #MAX_Y}）；</li>
+ *   <li>纵向范围 y=13~59（60 以下）；</li>
  *   <li>水平 cell 64 格，每个 cell 最多一个 zone，查 3×3 邻域即可覆盖半径 32；</li>
  *   <li>zone 生成概率 {@link #ZONE_CHANCE} = 0.015（2.1.3.3 的 0.025 再降低）；</li>
  *   <li>纯函数 + 每 quart 列缓存，世界生成 worker 线程安全。</li>
@@ -26,9 +26,9 @@ public final class CrystalCaveZoneField {
     /** 群系最小水平直径（格）。 */
     public static final int MIN_DIAMETER = 32;
 
-    /** zone 纵向范围：高度 128 格。 */
+    /** zone 纵向范围：y=13~59（60 以下）。 */
     public static final int MIN_Y = 13;
-    public static final int MAX_Y = 140;
+    public static final int MAX_Y = 59;
 
     private static final int MAX_RADIUS = MAX_DIAMETER / 2;
     private static final int MIN_RADIUS = MIN_DIAMETER / 2;
