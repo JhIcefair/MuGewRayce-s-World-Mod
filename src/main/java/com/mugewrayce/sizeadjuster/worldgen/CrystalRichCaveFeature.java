@@ -35,8 +35,9 @@ import java.util.Set;
  *       用 2×2×2 的“空洞单元”制造成片缺口，再叠少量单块斑点，看起来像深暗之域的幽匿斑块 /
  *       冰封洞穴的浮冰，而不是零散几簇；</li>
  *   <li><b>埋藏簇</b>：65% 概率生成 1 簇、8~12 块；允许完全埋在石头里，作为挖矿时的补充；</li>
- *   <li><b>感知水晶</b>：每个富集区区块 <b>20%</b> 概率；每区块最多 1 个。只在
- *       “水平有空气”的洞底点生成，因此只要生成就至少一面暴露；不再为了“露出来”去挖掉侧方块。</li>
+ *   <li><b>感知水晶</b>：每个富集区区块 <b>20%</b> 概率；每区块最多 1 个。只长在
+ *       “脚下是魔法水晶块、且水平有空气”的洞底点，因此生成出来必然至少一面暴露，
+ *       不会长在石头 / 深板岩 / 其他方块上。</li>
  * </ul>
  *
  * <p>W29 起低魔力区由 {@code CrystalCaveZoneField} + {@code WorldGenManaGate} 在群系层直接排除，
@@ -224,32 +225,34 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /**
-     * W29：感知水晶 —— 每个富集区区块 20% 概率，每区块最多 1 个。
+     * W30：感知水晶 —— 每个富集区区块 20% 概率，每区块最多 1 个。
      *
-     * <p>只从“水平有空气”的洞底点里选：只要掷中，生成出来的那个必然至少一面暴露在空气中；
-     * 没有这样的点就跳过，不挖侧方块。</p>
+     * <p>只从“脚下是魔法水晶块、且水平有空气”的洞底点里选；生成出来必然至少一面暴露，
+     * 并且只长在魔法水晶块上，不会长在石头 / 深板岩 / 其他方块上。没有这样的点就跳过，
+     * 不挖侧方块、也不退回其他方块。</p>
      */
     private boolean placePerceptionCrystal(WorldGenLevel level, RandomSource random,
                                            ChunkPos chunk, CaveScan scan) {
         if (random.nextFloat() >= PERCEPTION_CHANCE) {
             return false;
         }
-        List<BlockPos> exposed = new ArrayList<>();
+        List<BlockPos> crystalFloors = new ArrayList<>();
         for (BlockPos candidate : scan.floorPoints()) {
-            if (hasHorizontalAir(level, candidate, chunk)) {
-                exposed.add(candidate);
+            if (!hasHorizontalAir(level, candidate, chunk)) {
+                continue;
             }
+            if (!level.getBlockState(candidate.below()).is(BlockRegistry.CRYSTAL_BLOCK)) {
+                continue;
+            }
+            crystalFloors.add(candidate);
         }
-        if (exposed.isEmpty()) {
-            SizeAdjusterMod.LOGGER.debug("富集洞穴区块 {} 没有暴露的洞底点，跳过感知水晶",
+        if (crystalFloors.isEmpty()) {
+            SizeAdjusterMod.LOGGER.debug(
+                    "富集洞穴区块 {} 没有“脚下是魔法水晶块”的暴露洞底点，跳过感知水晶",
                     chunk.toString());
             return false;
         }
-        BlockPos pos = exposed.get(random.nextInt(exposed.size()));
-        // 前面的表面覆盖可能刚好替换掉脚下的方块；确认仍“踩在固体上”，否则跳过，避免悬空
-        if (!isGround(level.getBlockState(pos.below()))) {
-            return false;
-        }
+        BlockPos pos = crystalFloors.get(random.nextInt(crystalFloors.size()));
         level.setBlock(pos, BlockRegistry.PERCEPTION_CRYSTAL.defaultBlockState(), 2);
         return true;
     }

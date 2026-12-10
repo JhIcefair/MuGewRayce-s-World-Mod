@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 本区域场，命中才返回 {@code crystal_rich_cave}，否则原版结果不变。</p>
  *
  * <ul>
- *   <li>最大直径 {@link #MAX_DIAMETER} = 128 格；</li>
+ *   <li>最大直径 {@link #MAX_DIAMETER} = 64 格；</li>
  *   <li>最小直径 {@link #MIN_DIAMETER} = 32 格（用户只指定上限，下限先取 32）；</li>
  *   <li>水平 cell 64 格，每个 cell 最多一个 zone，查 3×3 邻域即可覆盖半径 64；</li>
  *   <li>纯函数 + 每 quart 列缓存，世界生成 worker 线程安全。</li>
@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class CrystalCaveZoneField {
 
     /** 群系最大水平直径（格）。 */
-    public static final int MAX_DIAMETER = 128;
+    public static final int MAX_DIAMETER = 64;
     /** 群系最小水平直径（格）。 */
     public static final int MIN_DIAMETER = 32;
 

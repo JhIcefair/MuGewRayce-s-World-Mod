@@ -42,6 +42,7 @@ public final class CrystalWorldgen {
                 "富集洞穴独立生成：最大直径 {} 格 / 最小直径 {} 格，纵向 {}~{}",
                 CrystalCaveZoneField.MAX_DIAMETER, CrystalCaveZoneField.MIN_DIAMETER,
                 CrystalCaveZoneField.MIN_Y, CrystalCaveZoneField.MAX_Y);
+        SizeAdjusterMod.LOGGER.info("感知水晶：只生成在魔法水晶块上");
     }
 
     private static ResourceKey<PlacedFeature> key(String id) {
