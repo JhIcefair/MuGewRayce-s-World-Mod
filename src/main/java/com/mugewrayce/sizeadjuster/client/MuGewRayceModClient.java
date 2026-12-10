@@ -72,6 +72,9 @@ public class MuGewRayceModClient implements ClientModInitializer {
     /** 综合设置按键（i，W12）。 */
     private static KeyMapping settingsKey;
 
+    /** W26：富集区探测序号，自增后随请求发往服务端并原样回填。 */
+    private static int zoneSeq;
+
     @Override
     public void onInitializeClient() {
         // 公共物品类 → 客户端 GUI 的桥接实现（W01 4.2；服务端/未初始化时为空实现）
@@ -149,7 +152,10 @@ public class MuGewRayceModClient implements ClientModInitializer {
                             Component.translatable("message.mugewrayce-mod.mana_detector.zone_disabled"));
                     return;
                 }
-                ClientPlayNetworking.send(new ManaDetectorZoneRequestPayload());
+                // W26：每次右键都是独立的新探测 —— 先清旧符号，只认这一次的回包
+                int seq = ++zoneSeq;
+                ManaDetectorHud.beginZoneScan(seq);
+                ClientPlayNetworking.send(new ManaDetectorZoneRequestPayload(seq));
             }
 
             @Override
@@ -257,10 +263,12 @@ public class MuGewRayceModClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(ManaDetectorResultPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> ManaDetectorHud.accept(payload.values())));
         // W25：富集区探测回包（找到 → HUD 中心指向；没找到 → action bar 提示）
+        // W26：只采用最后一次请求的回包；过期回包不画符号、也不弹提示
         ClientPlayNetworking.registerGlobalReceiver(ManaDetectorZoneResultPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> {
-                    ManaDetectorHud.acceptZone(payload.found(), payload.x(), payload.y(), payload.z());
-                    if (!payload.found()) {
+                    boolean applied = ManaDetectorHud.acceptZone(
+                            payload.seq(), payload.found(), payload.x(), payload.y(), payload.z());
+                    if (applied && !payload.found()) {
                         Minecraft minecraft = Minecraft.getInstance();
                         if (minecraft.player != null) {
                             minecraft.player.sendOverlayMessage(Component.translatable(

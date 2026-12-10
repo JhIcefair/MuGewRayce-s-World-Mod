@@ -80,6 +80,11 @@ public final class ManaDetectorHud {
     /** W25：富集区目标点（null = 没在显示）。 */
     private static BlockPos zoneTarget;
 
+    /** W26：最近一次探测序号（0 = 没有在等回包）。 */
+    private static int pendingSeq;
+    /** W26：回包未到时为 true —— 不画旧目标，等新结果。 */
+    private static boolean zonePending;
+
     private ManaDetectorHud() {
     }
 
@@ -96,6 +101,8 @@ public final class ManaDetectorHud {
         wasHeld = false;
         lastLevel = null;
         zoneTarget = null;
+        pendingSeq = 0;
+        zonePending = false;
     }
 
     /** 服务端即时回包（只接受 25 个值，且只在仍手持时写入）。 */
@@ -110,13 +117,34 @@ public final class ManaDetectorHud {
         System.arraycopy(values, 0, VALUES, 0, VALUES.length);
     }
 
-    /** W25：富集区回包；found=false 时清空目标（提示由接收器负责）。 */
-    public static void acceptZone(boolean found, int x, int y, int z) {
+    /**
+     * W26：开始一次新的富集区探测 —— 立刻清掉旧符号并记下序号。
+     *
+     * <p>在发包前调用，因此等待回包期间不画任何符号（{@link #zonePending}）；只有序号
+     * 与 {@code pendingSeq} 相同的回包才会被 {@link #acceptZone} 采用。</p>
+     */
+    public static void beginZoneScan(int seq) {
+        zoneTarget = null;
+        pendingSeq = seq;
+        zonePending = true;
+    }
+
+    /**
+     * W26：富集区回包；序号不是最后一次请求的直接丢弃。
+     *
+     * @return 是否采用（{@code false} = 过期回包，调用方不要弹提示）
+     */
+    public static boolean acceptZone(int seq, boolean found, int x, int y, int z) {
+        if (seq != pendingSeq) {
+            return false;
+        }
+        zonePending = false;
         if (!found) {
             zoneTarget = null;
-            return;
+            return true;
         }
         zoneTarget = new BlockPos(x, y, z);
+        return true;
     }
 
     private static void tick(Minecraft minecraft) {
@@ -135,6 +163,8 @@ public final class ManaDetectorHud {
         if (!ManaDetectorSettings.zoneEnabled()) {
             // 关掉富集区探测后旧目标不再保留，重新开启必须重新右键
             zoneTarget = null;
+            pendingSeq = 0;
+            zonePending = false;
         }
         wasHeld = true;
         if (!ManaDetectorSettings.hudEnabled()) {
@@ -213,7 +243,8 @@ public final class ManaDetectorHud {
             return;
         }
         BlockPos target = zoneTarget;
-        if (target == null || minecraft.player == null) {
+        // W26：还在等最后一次探测的回包 —— 不画旧目标
+        if (target == null || zonePending || minecraft.player == null) {
             return;
         }
         Player player = minecraft.player;
