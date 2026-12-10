@@ -35,7 +35,8 @@ import java.util.Arrays;
  *   <li>按玩家面向旋转排列（索引映射，不旋转矩阵，文字保持横排）：北 0°、南 180°、
  *       东 90° 逆时针、西 270° 逆时针，使屏幕上方两行对应当前朝向前方；</li>
  *   <li>HUD 总开关见 {@link ManaDetectorSettings}：关掉后不画 5×5、不发请求；</li>
- *   <li>富集区指向：右键探测回包后，在屏幕中心按当前视线显示 {@code A / ^ / < / > / V}；
+ *   <li>富集区指向：右键探测回包后，在屏幕中心按当前视线显示 {@code A / ^ / < / > / V}
+ *       （W26：抬到准星上方 24 px）；
  *       切物品 / 丢出 / 再拿起即清空，必须重新右键。指向不受 HUD 总开关影响。</li>
  * </ul>
  */
@@ -53,6 +54,9 @@ public final class ManaDetectorHud {
 
     /** W25：整体上移 40 px（4 个行距）。 */
     private static final int EXTRA_LIFT = 40;
+
+    /** W26：指向符号抬到准星上方（px）。 */
+    private static final int ZONE_MARKER_LIFT = 24;
 
     /** 每秒更新一次（20 tick）。 */
     private static final int REQUEST_INTERVAL_TICKS = 20;
@@ -230,7 +234,9 @@ public final class ManaDetectorHud {
         } else {
             symbol = "V";
         }
+        // W26：基线在屏幕中心上方 28 px，不再压在准星上
         graphics.centeredText(minecraft.font, Component.literal(symbol),
-                graphics.guiWidth() / 2, graphics.guiHeight() / 2 - 4, COLOR_TEXT);
+                graphics.guiWidth() / 2,
+                graphics.guiHeight() / 2 - 4 - ZONE_MARKER_LIFT, COLOR_TEXT);
     }
 }
