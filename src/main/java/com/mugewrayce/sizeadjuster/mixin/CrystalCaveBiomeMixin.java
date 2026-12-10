@@ -32,7 +32,7 @@ import java.util.stream.Stream;
  *
  * <ul>
  *   <li>只对主世界（参数表里含 {@code lush_caves}）生效；下界 / 末地不处理；</li>
- *   <li>{@link WorldGenManaGate} 未装入或区块魔力 {@code < 50000} 时不处理；</li>
+ *   <li>{@link WorldGenManaGate} 未装入或区块魔力 {@code < 60000} 时不处理；</li>
  *   <li>命中 zone 时直接返回 {@code crystal_rich_cave}，否则走原版逻辑；</li>
  *   <li>把 crystal holder 追加进 {@code possibleBiomes}，避免它不在群系集合里。</li>
  * </ul>

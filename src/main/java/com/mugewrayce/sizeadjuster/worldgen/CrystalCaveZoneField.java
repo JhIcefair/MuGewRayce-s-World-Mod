@@ -11,27 +11,30 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 本区域场，命中才返回 {@code crystal_rich_cave}，否则原版结果不变。</p>
  *
  * <ul>
- *   <li>最大直径 {@link #MAX_DIAMETER} = 128 格；</li>
+ *   <li>最大直径 {@link #MAX_DIAMETER} = 64 格；</li>
  *   <li>最小直径 {@link #MIN_DIAMETER} = 32 格（用户只指定上限，下限先取 32）；</li>
- *   <li>水平 cell 64 格，每个 cell 最多一个 zone，查 3×3 邻域即可覆盖半径 64；</li>
+ *   <li>纵向范围 y=13~59（60 以下）；</li>
+ *   <li>水平 cell 64 格，每个 cell 最多一个 zone，查 3×3 邻域即可覆盖半径 32；</li>
+ *   <li>zone 生成概率 {@link #ZONE_CHANCE} = 0.015（2.1.3.3 的 0.025 再降低）；</li>
  *   <li>纯函数 + 每 quart 列缓存，世界生成 worker 线程安全。</li>
  * </ul>
  */
 public final class CrystalCaveZoneField {
 
     /** 群系最大水平直径（格）。 */
-    public static final int MAX_DIAMETER = 128;
+    public static final int MAX_DIAMETER = 64;
     /** 群系最小水平直径（格）。 */
     public static final int MIN_DIAMETER = 32;
 
-    /** zone 纵向范围：对应原版 underground depth 0.2~0.9。 */
+    /** zone 纵向范围：y=13~59（60 以下）。 */
     public static final int MIN_Y = 13;
-    public static final int MAX_Y = 281;
+    public static final int MAX_Y = 59;
 
     private static final int MAX_RADIUS = MAX_DIAMETER / 2;
     private static final int MIN_RADIUS = MIN_DIAMETER / 2;
     private static final int CELL = 64;
-    private static final float ZONE_CHANCE = 0.10F;
+    /** 每个 64×64 cell 生成 zone 的概率；2.1.3.3 的 0.025 再降到 0.015。 */
+    public static final float ZONE_CHANCE = 0.015F;
     private static final int CELL_MASK = CELL - 1;
 
     private static final ThreadLocal<Cache> CACHE = ThreadLocal.withInitial(Cache::new);
