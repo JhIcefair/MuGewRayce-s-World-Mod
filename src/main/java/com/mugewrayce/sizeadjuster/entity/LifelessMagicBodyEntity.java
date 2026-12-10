@@ -26,7 +26,9 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
@@ -49,7 +51,7 @@ import java.util.EnumSet;
  * 防御期间除 {@code /kill} 一类的强制处决外完全免伤。</p>
  *
  * <p>W26：战斗行为改为 <b>先到位、再攻击</b>（{@link LifelessCombatGoal} 的状态机
- * SEEK → MOVE → SETTLE → WAIT → CAST）；目标移动超过 3 格会重新选位，施法前必须停下且
+ * SEEK → MOVE → SETTLE → WAIT → CAST）；站定后目标移动超过 10 格、或视线被遮挡才换位，施法前必须停下且
  * 水平速度接近 0；被攻击时在 25% 防御 roll 之外 <b>必定</b>插入一次 DODGE 换位
  * （防御阵与移动可以同时存在）；有目标时占住 MOVE，不再触发 {@code RandomStrollGoal}
  * 的闲逛。W24 的 {@code MeleeAttackGoal} 已删除（避免边跑边挥击）。</p>
@@ -282,7 +284,7 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
      * <ul>
      *   <li>{@code SEEK}：围绕目标 8~13 格随机找 10 个“能站人”的点，选离自己最近的；找不到就
      *       先朝目标靠近；</li>
-     *   <li>{@code MOVE}：走路过去，目标移动超过 3 格立刻重新选位；</li>
+     *   <li>{@code MOVE}：走路过去，目标移动超过 10 格才重新选位（W27 从 3 放宽，避免频繁被目标带着走）；</li>
      *   <li>{@code SETTLE}：停下、转向目标，至少 5 tick；</li>
      *   <li>{@code WAIT}：冷却未到就在原地等，冷却到 0 进 CAST；</li>
      *   <li>{@code CAST}：确认路径已结束、水平速度平方 &lt; 0.0025、目标仍在 16 格内，才真正施法，
@@ -301,8 +303,10 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
         private static final double PREFERRED_MAX = 13.0D;
         /** 到位后至少停多少 tick 才施法。 */
         private static final int SETTLE_TICKS = 5;
-        /** 目标相对“选位时位置”移动超过这么多格就重新选位。 */
-        private static final double TARGET_MOVE_TOLERANCE = 3.0D;
+        /** 目标相对“选位时位置”移动超过这么多格就重新选位（W27 从 3 放宽到 10）。 */
+        private static final double TARGET_MOVE_TOLERANCE = 10.0D;
+        /** 站在攻击位时，每隔多少 tick 复查一次视线（被遮挡就换位）。 */
+        private static final int LOS_RECHECK_TICKS = 10;
         /** 距离攻击点多近算“到位”。 */
         private static final double ARRIVE_DISTANCE = 1.5D;
         /** 选攻击点 / 躲避点时的随机尝试次数。 */
@@ -403,7 +407,7 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
             }
         }
 
-        /** 选位：围绕目标 8~13 格找可站立点，取离自己最近的一个。 */
+        /** 选位：围绕目标 8~13 格找可站立、且能看到目标的点，取离自己最近的一个。 */
         private void tickSeek(LivingEntity target) {
             Vec3 chosen = null;
             double best = Double.MAX_VALUE;
@@ -415,6 +419,10 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
                 double z = target.getZ() + Math.sin(angle) * distance;
                 BlockPos stand = this.findStandPos(x, z, target.getY());
                 if (stand == null) {
+                    continue;
+                }
+                // W27：优先选“站上去能看到目标”的位置；被墙挡住的位置不算
+                if (!this.hasLineOfSightFrom(stand, target)) {
                     continue;
                 }
                 double fromBody = this.body.position().distanceToSqr(Vec3.atBottomCenterOf(stand));
@@ -433,7 +441,7 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
             this.body.getNavigation().moveTo(chosen.x, chosen.y, chosen.z, 1.0D);
         }
 
-        /** 走到攻击点；目标移动超过 3 格就重新选位。 */
+        /** 走到攻击点；目标移动超过 10 格才重新选位（W27）。 */
         private void tickMove(LivingEntity target) {
             if (this.targetMoved(target)) {
                 this.setState(State.SEEK);
@@ -464,6 +472,11 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
                 this.setState(State.SEEK);
                 return;
             }
+            // W27：站定后视线被挡（目标躲到墙后）才换位，不是小移动就追
+            if (!this.body.hasLineOfSight(target)) {
+                this.setState(State.SEEK);
+                return;
+            }
             if (this.stateTicks < SETTLE_TICKS) {
                 return;
             }
@@ -475,6 +488,11 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
             this.body.getNavigation().stop();
             this.body.getLookControl().setLookAt(target, 30.0F, 30.0F);
             if (this.targetMoved(target)) {
+                this.setState(State.SEEK);
+                return;
+            }
+            // W27：等待期间每 10 tick 复查视线；目标躲到遮挡后时换位
+            if (this.stateTicks % LOS_RECHECK_TICKS == 0 && !this.body.hasLineOfSight(target)) {
                 this.setState(State.SEEK);
                 return;
             }
@@ -490,8 +508,9 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
             Vec3 movement = this.body.getDeltaMovement();
             boolean still = movement.x * movement.x + movement.z * movement.z < STOP_SPEED_SQR;
             boolean inRange = this.body.distanceToSqr(target) <= CAST_RANGE * CAST_RANGE;
-            if (!still || !inRange || !this.body.getNavigation().isDone()) {
-                // 边跑边打不算“到位”：回 SEEK 重新找位
+            if (!still || !inRange || !this.body.getNavigation().isDone()
+                    || !this.body.hasLineOfSight(target)) {
+                // 边跑边打 / 目标被遮挡都不算“到位”：回 SEEK 重新找位
                 this.setState(State.SEEK);
                 return;
             }
@@ -587,6 +606,14 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
                 return pos;
             }
             return null;
+        }
+
+        /** W27：从候选站位（脚上方 1.6 格）到目标眼位是否无遮挡。 */
+        private boolean hasLineOfSightFrom(BlockPos stand, LivingEntity target) {
+            Vec3 from = new Vec3(stand.getX() + 0.5D, stand.getY() + 1.6D, stand.getZ() + 0.5D);
+            HitResult hit = this.body.level().clip(new ClipContext(from, target.getEyePosition(),
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this.body));
+            return hit.getType() == HitResult.Type.MISS;
         }
 
         /** 目标相对选位时位置移动超过 {@link #TARGET_MOVE_TOLERANCE} 格。 */
