@@ -90,7 +90,7 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
         CaveScan scan = scanCave(level, chunk);
         boolean placed = false;
         if (random.nextFloat() < EXPOSED_CHANCE) {
-            placed |= placeExposedCluster(level, random, scan);
+            placed |= placeExposedCluster(level, random, scan, chunk);
         }
         if (random.nextFloat() < BURIED_CHANCE) {
             placed |= placeBuriedCluster(level, random, chunk);
@@ -155,7 +155,8 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
      *
      * @return 是否放成功（少于 {@link #EXPOSED_MIN_SUCCESS} 块时整簇跳过）
      */
-    private boolean placeExposedCluster(WorldGenLevel level, RandomSource random, CaveScan scan) {
+    private boolean placeExposedCluster(WorldGenLevel level, RandomSource random,
+                                        CaveScan scan, ChunkPos chunk) {
         if (scan.wallSeeds().isEmpty()) {
             return false;
         }
@@ -181,6 +182,10 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
             // 从已访问的石头继续向 6 个方向扩展，允许形成 2~3 格厚的簇
             for (Direction direction : ALL_DIRECTIONS) {
                 BlockPos next = current.relative(direction);
+                // 不写出本区块：避免世界生成期触发邻居区块级联
+                if (!isInsideChunk(next, chunk)) {
+                    continue;
+                }
                 if (!visited.contains(next)) {
                     queue.add(next);
                 }
@@ -261,6 +266,12 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
         int z = chunk.getMinBlockZ() + 1 + random.nextInt(14);
         int y = minY + random.nextInt(span);
         return new BlockPos(x, y, z);
+    }
+
+    /** 只允许在特征所属区块内写方块，避免 setBlock 触发邻居区块生成。 */
+    private static boolean isInsideChunk(BlockPos pos, ChunkPos chunk) {
+        return pos.getX() >= chunk.getMinBlockX() && pos.getX() <= chunk.getMaxBlockX()
+                && pos.getZ() >= chunk.getMinBlockZ() && pos.getZ() <= chunk.getMaxBlockZ();
     }
 
     /** 候选点必须真的在富集洞穴 biome 内，避免在区块边缘 / 地表误放。 */
