@@ -18,7 +18,8 @@
     "MagicWeaponDamageMixin",
     "ExamChestProtectionMixin",
     "CrystalRichCaveBiomeMixin",
-    "CrystalRichCaveManaGateMixin"
+    "CrystalCaveBiomeMixin",
+    "WorldGenSeedMixin"
   ],
   "injectors": {
     "defaultRequire": 1

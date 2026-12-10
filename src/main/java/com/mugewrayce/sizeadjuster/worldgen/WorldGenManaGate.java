@@ -40,6 +40,8 @@ public final class WorldGenManaGate {
     public static void install(long worldSeed) {
         seed = worldSeed;
         installed = true;
+        com.mugewrayce.sizeadjuster.SizeAdjusterMod.LOGGER.info(
+                "富集洞穴魔力闸门：主世界种子已装入，阈值 {}", THRESHOLD);
     }
 
     /** 停服 / 换世界时关闭闸门。 */
@@ -49,6 +51,11 @@ public final class WorldGenManaGate {
 
     public static boolean isInstalled() {
         return installed;
+    }
+
+    /** 当前主世界种子；未安装时返回 0（调用方应先查 {@link #isInstalled()}）。 */
+    public static long seed() {
+        return seed;
     }
 
     /**
