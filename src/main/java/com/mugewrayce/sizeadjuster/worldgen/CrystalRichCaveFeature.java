@@ -32,15 +32,15 @@ import java.util.Set;
  * 再让水晶真正长在洞壁上：</p>
  *
  * <ul>
- *   <li><b>暴露簇</b>：80% 概率生成 1 簇、目标 12~16 块。从“空气旁边的石头”种子做 BFS，
- *       只扩展石 / 深板岩；每放一块都要求<b>至少一个面贴空气</b>，且该空气格本身是
- *       开阔洞腔（上方 + 四个水平邻居至少 2 个空气）。放不到 6 块视为失败并整簇跳过，
- *       不退回“随机石头凑数”；</li>
+ *   <li><b>暴露簇</b>：80% 概率生成 1 簇、目标 24~40 块。从“空气旁边的石头”种子做 BFS，
+ *       只沿洞壁 / 洞底表面扩展，每块都要求<b>至少一个面贴空气</b>，且该空气格本身是
+ *       开阔洞腔（上方 + 四个水平邻居至少 2 个空气）。放不到 10 块视为失败并整簇跳过，
+ *       不退回“随机石头凑数”；W27 起目标从 12~16 提高到 24~40，让洞穴表面成片覆盖；</li>
  *   <li><b>埋藏簇</b>：65% 概率生成 1 簇、8~12 块；允许完全埋在石头里，只在可替换的
  *       石 / 深板岩上放；</li>
- *   <li><b>感知水晶</b>：按区块最大魔力值掷一次骰 —— {@code >= 50000} 为 <b>10%</b>，
- *       否则 <b>1%</b>；每区块最多 1 个。只在洞底点生成，优先有水平空气的点，不再为了
- *       “露出来”去挖掉侧方块（W25 的 {@code openOneSide} 已删除）。</li>
+ *   <li><b>感知水晶</b>：按区块最大魔力值掷一次骰 —— {@code >= 50000} 为 <b>20%</b>，
+ *       否则 <b>1%</b>；每区块最多 1 个。只在“水平有空气”的洞底点生成，因此只要生成就
+ *       至少一面暴露；不再为了“露出来”去挖掉侧方块（W25 的 {@code openOneSide} 已删除）。</li>
  * </ul>
  *
  * <p>两簇独立判定，可以同时出现也可以都没有；不替换空气 / 水 / 岩浆，不破坏洞穴结构；
@@ -55,20 +55,21 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
 
     private static final float EXPOSED_CHANCE = 0.80F;
     private static final float BURIED_CHANCE = 0.65F;
-    private static final int EXPOSED_MIN = 12;
-    private static final int EXPOSED_MAX = 16;
+    /** W27：暴露簇改为“覆盖洞壁 / 洞底”的大片，单簇目标 24~40 块。 */
+    private static final int EXPOSED_MIN = 24;
+    private static final int EXPOSED_MAX = 40;
     private static final int BURIED_MIN = 8;
     private static final int BURIED_MAX = 12;
     /** 暴露簇的最小成功块数：BFS 放不到这么多就整簇跳过。 */
-    private static final int EXPOSED_MIN_SUCCESS = 6;
+    private static final int EXPOSED_MIN_SUCCESS = 10;
     /** 一次洞穴扫描最多收集多少个洞底点 / 洞壁种子。 */
-    private static final int MAX_SCAN_POINTS = 64;
+    private static final int MAX_SCAN_POINTS = 128;
     /** 区块内扫描的洞穴层高度上限（相对 minY）。 */
     private static final int SCAN_HEIGHT = 192;
     /** 感知水晶：区块最大魔力值阈值。 */
     private static final int MANA_THRESHOLD = 50000;
-    /** 感知水晶：>= 阈值时的概率。 */
-    private static final float MANA_HIGH_CHANCE = 0.10F;
+    /** 感知水晶：>= 阈值时的概率（W27 从 10% 提到 20%）。 */
+    private static final float MANA_HIGH_CHANCE = 0.20F;
     /** 感知水晶：< 阈值时的概率。 */
     private static final float MANA_LOW_CHANCE = 0.01F;
 
@@ -166,7 +167,7 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
         Deque<BlockPos> queue = new ArrayDeque<>();
         List<BlockPos> crystals = new ArrayList<>();
         queue.add(seed);
-        int maxVisits = target * 4;
+        int maxVisits = target * 6;
         while (!queue.isEmpty() && visited.size() < maxVisits && crystals.size() < target) {
             BlockPos current = queue.poll();
             if (current == null || !visited.add(current)) {
@@ -176,10 +177,13 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
             if (!isOreReplaceable(state) || !isRichBiome(level, current)) {
                 continue;
             }
-            if (isExposed(level, current)) {
+            boolean exposed = isExposed(level, current);
+            if (exposed) {
                 crystals.add(current);
+            } else {
+                // W27：只沿洞壁 / 洞底表面扩展，不再往岩石深处 BFS —— 让水晶“铺”在洞穴表面
+                continue;
             }
-            // 从已访问的石头继续向 6 个方向扩展，允许形成 2~3 格厚的簇
             for (Direction direction : ALL_DIRECTIONS) {
                 BlockPos next = current.relative(direction);
                 // 不写出本区块：避免世界生成期触发邻居区块级联
@@ -224,11 +228,11 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /**
-     * W26：感知水晶 —— 按区块最大魔力值 {@code >= 50000 ? 10% : 1%} 掷骰，每区块最多 1 个。
+     * W27：感知水晶 —— 按区块最大魔力值 {@code >= 50000 ? 20% : 1%} 掷骰，每区块最多 1 个。
      *
      * <p>用 {@link ChunkManaMax#maxForSeed} 这个纯函数（世界生成可能跑在 worker 线程，
-     * 不能走 {@code maxFor} 的 HashMap 缓存）。选点优先“水平有空气”的洞底点；没有再取
-     * 任意洞底点（允许埋着）；都没有就跳过，不破坏地形、不挖侧方块。</p>
+     * 不能走 {@code maxFor} 的 HashMap 缓存）。**只在“水平有空气”的洞底点生成**：只要该区块
+     * 掷中，生成出来的那个必然至少一面暴露在空气中；没有这样的点就跳过，不挖侧方块。</p>
      */
     private boolean placePerceptionCrystal(WorldGenLevel level, RandomSource random,
                                            ChunkPos chunk, CaveScan scan) {
@@ -238,20 +242,18 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
         if (random.nextFloat() >= chance) {
             return false;
         }
-        if (scan.floorPoints().isEmpty()) {
-            SizeAdjusterMod.LOGGER.debug("富集洞穴区块 {} 没有可用的洞底点，跳过感知水晶",
-                    chunk.toString());
-            return false;
-        }
         List<BlockPos> exposed = new ArrayList<>();
         for (BlockPos candidate : scan.floorPoints()) {
             if (hasHorizontalAir(level, candidate)) {
                 exposed.add(candidate);
             }
         }
-        BlockPos pos = exposed.isEmpty()
-                ? scan.floorPoints().get(random.nextInt(scan.floorPoints().size()))
-                : exposed.get(random.nextInt(exposed.size()));
+        if (exposed.isEmpty()) {
+            SizeAdjusterMod.LOGGER.debug("富集洞穴区块 {} 没有暴露的洞底点，跳过感知水晶",
+                    chunk.toString());
+            return false;
+        }
+        BlockPos pos = exposed.get(random.nextInt(exposed.size()));
         // 前面的水晶簇可能刚好替换掉脚下的方块；确认仍“踩在固体上”，否则跳过，避免悬空
         if (!isGround(level.getBlockState(pos.below()))) {
             return false;
