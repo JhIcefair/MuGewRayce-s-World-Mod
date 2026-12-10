@@ -3,12 +3,10 @@ package com.mugewrayce.sizeadjuster.worldgen;
 import com.mugewrayce.sizeadjuster.SizeAdjusterMod;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
@@ -37,13 +35,13 @@ public final class CrystalWorldgen {
                 BiomeSelectors.foundInOverworld(),
                 GenerationStep.Decoration.UNDERGROUND_ORES,
                 key("crystal_block_underground"));
-        // W28：主世界加载时装入种子，供 MultiNoiseBiomeSource 的魔力闸门使用
-        ServerLevelEvents.LOAD.register((server, level) -> {
-            if (level.dimension().equals(Level.OVERWORLD)) {
-                WorldGenManaGate.install(level.getSeed());
-            }
-        });
+        // W29：种子由 WorldGenSeedMixin 在 MinecraftServer.createLevels() 之前装入，
+        // 保证 ChunkMap / 结构状态 / spawn 的第一次 getNoiseBiome 就能使用独立区域场
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> WorldGenManaGate.uninstall());
+        SizeAdjusterMod.LOGGER.info(
+                "富集洞穴独立生成：最大直径 {} 格 / 最小直径 {} 格，纵向 {}~{}",
+                CrystalCaveZoneField.MAX_DIAMETER, CrystalCaveZoneField.MIN_DIAMETER,
+                CrystalCaveZoneField.MIN_Y, CrystalCaveZoneField.MAX_Y);
     }
 
     private static ResourceKey<PlacedFeature> key(String id) {
