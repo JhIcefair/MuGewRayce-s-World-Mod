@@ -2,7 +2,8 @@
   "feature": "mugewrayce-mod:crystal_rich_zone",
   "placement": [
     {
-      "type": "minecraft:biome"
+      "type": "minecraft:count",
+      "count": 1
     }
   ]
 }

@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
@@ -18,14 +19,18 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 
 /**
- * 富集区探测请求（W25，C2S，无字段）。
+ * 富集区探测请求（W25；W26 加序号）。
  *
  * <p>客户端在主手探测器 + 开关开启时右键发送；服务端重新校验主手后，用
  * {@link BiomeSource#findClosestBiome3d} 在 <b>6400 格</b>内找最近的
  * {@code crystal_rich_cave}（水平 32 / 垂直 64 采样，与 {@code /locate biome} 同量级），
  * 再回 {@link ManaDetectorZoneResultPayload}。找不到就回 {@code found=false}。</p>
+ *
+ * <p>W26：每次右键都是一个<b>独立的新探测</b>。{@code seq} 由客户端自增，服务端原样回填到
+ * 结果包；客户端只采用与最后一次请求序号相同的回包，避免连点时旧结果覆盖新结果。服务端
+ * 仍然每次都重新查找，不缓存。</p>
  */
-public record ManaDetectorZoneRequestPayload() implements CustomPacketPayload {
+public record ManaDetectorZoneRequestPayload(int seq) implements CustomPacketPayload {
 
     /** 搜索半径（格，400 区块）。 */
     public static final int SEARCH_RADIUS = 6400;
@@ -34,14 +39,14 @@ public record ManaDetectorZoneRequestPayload() implements CustomPacketPayload {
     /** 垂直采样步长。 */
     public static final int VERTICAL_STEP = 64;
 
-    private static final ManaDetectorZoneRequestPayload INSTANCE = new ManaDetectorZoneRequestPayload();
-
     public static final CustomPacketPayload.Type<ManaDetectorZoneRequestPayload> TYPE =
             new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(
                     SizeAdjusterMod.MOD_ID, "mana_detector_zone_request"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ManaDetectorZoneRequestPayload> STREAM_CODEC =
-            StreamCodec.unit(INSTANCE);
+            StreamCodec.composite(
+                    ByteBufCodecs.INT, ManaDetectorZoneRequestPayload::seq,
+                    ManaDetectorZoneRequestPayload::new);
 
     @Override
     public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
@@ -64,8 +69,8 @@ public record ManaDetectorZoneRequestPayload() implements CustomPacketPayload {
             }
             BlockPos found = findZone(level, player.blockPosition());
             ServerPlayNetworking.send(player, found == null
-                    ? new ManaDetectorZoneResultPayload(false, 0, 0, 0)
-                    : new ManaDetectorZoneResultPayload(true,
+                    ? new ManaDetectorZoneResultPayload(payload.seq(), false, 0, 0, 0)
+                    : new ManaDetectorZoneResultPayload(payload.seq(), true,
                             found.getX(), found.getY(), found.getZ()));
         });
     }

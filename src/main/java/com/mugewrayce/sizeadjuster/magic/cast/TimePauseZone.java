@@ -1,6 +1,8 @@
 package com.mugewrayce.sizeadjuster.magic.cast;
 
 import com.mugewrayce.sizeadjuster.magic.mana.ManaService;
+import com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyPool;
+import com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyService;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -125,8 +127,9 @@ public final class TimePauseZone {
                 }
                 zone.ticks++;
                 if (zone.ticks % 20 == 0) {
-                    ManaService.Result result = ManaService.tryConsume(owner,
-                            com.mugewrayce.sizeadjuster.magic.MagicNumbers.MANA_TIME_PAUSE_PER_SECOND, true);
+                    int cost = ProficiencyService.adjustCost(owner, ProficiencyPool.FORMATION_SKILL,
+                            com.mugewrayce.sizeadjuster.magic.MagicNumbers.MANA_TIME_PAUSE_PER_SECOND);
+                    ManaService.Result result = ManaService.tryConsume(owner, cost, true);
                     if (result == ManaService.Result.INSUFFICIENT) {
                         owner.sendSystemMessage(Component.translatable(
                                 "message.mugewrayce-mod.mana_insufficient"), true);

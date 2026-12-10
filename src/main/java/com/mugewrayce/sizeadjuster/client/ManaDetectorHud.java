@@ -35,7 +35,8 @@ import java.util.Arrays;
  *   <li>按玩家面向旋转排列（索引映射，不旋转矩阵，文字保持横排）：北 0°、南 180°、
  *       东 90° 逆时针、西 270° 逆时针，使屏幕上方两行对应当前朝向前方；</li>
  *   <li>HUD 总开关见 {@link ManaDetectorSettings}：关掉后不画 5×5、不发请求；</li>
- *   <li>富集区指向：右键探测回包后，在屏幕中心按当前视线显示 {@code A / ^ / < / > / V}；
+ *   <li>富集区指向：右键探测回包后，在屏幕中心按当前视线显示 {@code A / ^ / < / > / V}
+ *       （W26：抬到准星上方 24 px）；
  *       切物品 / 丢出 / 再拿起即清空，必须重新右键。指向不受 HUD 总开关影响。</li>
  * </ul>
  */
@@ -53,6 +54,9 @@ public final class ManaDetectorHud {
 
     /** W25：整体上移 40 px（4 个行距）。 */
     private static final int EXTRA_LIFT = 40;
+
+    /** W26：指向符号抬到准星上方（px）。 */
+    private static final int ZONE_MARKER_LIFT = 24;
 
     /** 每秒更新一次（20 tick）。 */
     private static final int REQUEST_INTERVAL_TICKS = 20;
@@ -76,6 +80,11 @@ public final class ManaDetectorHud {
     /** W25：富集区目标点（null = 没在显示）。 */
     private static BlockPos zoneTarget;
 
+    /** W26：最近一次探测序号（0 = 没有在等回包）。 */
+    private static int pendingSeq;
+    /** W26：回包未到时为 true —— 不画旧目标，等新结果。 */
+    private static boolean zonePending;
+
     private ManaDetectorHud() {
     }
 
@@ -92,6 +101,8 @@ public final class ManaDetectorHud {
         wasHeld = false;
         lastLevel = null;
         zoneTarget = null;
+        pendingSeq = 0;
+        zonePending = false;
     }
 
     /** 服务端即时回包（只接受 25 个值，且只在仍手持时写入）。 */
@@ -106,13 +117,34 @@ public final class ManaDetectorHud {
         System.arraycopy(values, 0, VALUES, 0, VALUES.length);
     }
 
-    /** W25：富集区回包；found=false 时清空目标（提示由接收器负责）。 */
-    public static void acceptZone(boolean found, int x, int y, int z) {
+    /**
+     * W26：开始一次新的富集区探测 —— 立刻清掉旧符号并记下序号。
+     *
+     * <p>在发包前调用，因此等待回包期间不画任何符号（{@link #zonePending}）；只有序号
+     * 与 {@code pendingSeq} 相同的回包才会被 {@link #acceptZone} 采用。</p>
+     */
+    public static void beginZoneScan(int seq) {
+        zoneTarget = null;
+        pendingSeq = seq;
+        zonePending = true;
+    }
+
+    /**
+     * W26：富集区回包；序号不是最后一次请求的直接丢弃。
+     *
+     * @return 是否采用（{@code false} = 过期回包，调用方不要弹提示）
+     */
+    public static boolean acceptZone(int seq, boolean found, int x, int y, int z) {
+        if (seq != pendingSeq) {
+            return false;
+        }
+        zonePending = false;
         if (!found) {
             zoneTarget = null;
-            return;
+            return true;
         }
         zoneTarget = new BlockPos(x, y, z);
+        return true;
     }
 
     private static void tick(Minecraft minecraft) {
@@ -127,6 +159,12 @@ public final class ManaDetectorHud {
         if (!isHeld(minecraft.player)) {
             reset();
             return;
+        }
+        if (!ManaDetectorSettings.zoneEnabled()) {
+            // 关掉富集区探测后旧目标不再保留，重新开启必须重新右键
+            zoneTarget = null;
+            pendingSeq = 0;
+            zonePending = false;
         }
         wasHeld = true;
         if (!ManaDetectorSettings.hudEnabled()) {
@@ -201,8 +239,12 @@ public final class ManaDetectorHud {
     }
 
     private static void renderZone(GuiGraphicsExtractor graphics, Minecraft minecraft) {
+        if (!ManaDetectorSettings.zoneEnabled()) {
+            return;
+        }
         BlockPos target = zoneTarget;
-        if (target == null || minecraft.player == null) {
+        // W26：还在等最后一次探测的回包 —— 不画旧目标
+        if (target == null || zonePending || minecraft.player == null) {
             return;
         }
         Player player = minecraft.player;
@@ -223,7 +265,9 @@ public final class ManaDetectorHud {
         } else {
             symbol = "V";
         }
+        // W26：基线在屏幕中心上方 28 px，不再压在准星上
         graphics.centeredText(minecraft.font, Component.literal(symbol),
-                graphics.guiWidth() / 2, graphics.guiHeight() / 2 - 4, COLOR_TEXT);
+                graphics.guiWidth() / 2,
+                graphics.guiHeight() / 2 - 4 - ZONE_MARKER_LIFT, COLOR_TEXT);
     }
 }

@@ -6,7 +6,9 @@ import com.mugewrayce.sizeadjuster.magic.cast.StaffCaster;
 import com.mugewrayce.sizeadjuster.magic.exam.ExamAttack;
 import com.mugewrayce.sizeadjuster.magic.mana.ManaService;
 import com.mugewrayce.sizeadjuster.util.PlayerRoles;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,7 +17,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
@@ -25,6 +26,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
@@ -45,6 +47,12 @@ import java.util.EnumSet;
  * <p>W25：施法权重改为 <b>点式 70% / 单发线式 20% / 持续线式 3% / 攻击魔法阵 7%</b>
  * （W24 的 45/25/10/20 作废）；受击结算成功后 <b>25%</b> 概率进入 3 秒防御（并生成可见防御阵），
  * 防御期间除 {@code /kill} 一类的强制处决外完全免伤。</p>
+ *
+ * <p>W26：战斗行为改为 <b>先到位、再攻击</b>（{@link LifelessCombatGoal} 的状态机
+ * SEEK → MOVE → SETTLE → WAIT → CAST）；目标移动超过 3 格会重新选位，施法前必须停下且
+ * 水平速度接近 0；被攻击时在 25% 防御 roll 之外 <b>必定</b>插入一次 DODGE 换位
+ * （防御阵与移动可以同时存在）；有目标时占住 MOVE，不再触发 {@code RandomStrollGoal}
+ * 的闲逛。W24 的 {@code MeleeAttackGoal} 已删除（避免边跑边挥击）。</p>
  */
 public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
 
@@ -92,6 +100,9 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
 
     /** W24：防御剩余 tick（运行期，不存档）。 */
     private int defenseTicks;
+
+    /** W26：受击躲避信号（运行期，不存档；由 combat goal 每 tick 取走一次）。 */
+    private int dodgeSignal;
 
     public LifelessMagicBodyEntity(EntityType<? extends LifelessMagicBodyEntity> type, Level level) {
         super(type, level);
@@ -165,12 +176,24 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
             return false;
         }
         boolean hurt = super.hurtServer(level, source, amount);
-        if (hurt && this.isAlive() && this.defenseTicks <= 0
-                && this.random.nextFloat() < DEFENSE_CHANCE) {
-            this.defenseTicks = DEFENSE_TICKS;
-            this.spawnDefenseFormation(level);
+        if (hurt && this.isAlive()) {
+            if (this.defenseTicks <= 0 && this.random.nextFloat() < DEFENSE_CHANCE) {
+                this.defenseTicks = DEFENSE_TICKS;
+                this.spawnDefenseFormation(level);
+            }
+            // W26：防御 roll 之外必定躲避一次 —— 防御阵照旧生成，移动与防御可同时进行
+            this.dodgeSignal = 1;
         }
         return hurt;
+    }
+
+    /** W26：combat goal 取走躲避信号（true = 这一 tick 需要进入 DODGE）。 */
+    public boolean consumeDodgeSignal() {
+        if (this.dodgeSignal <= 0) {
+            return false;
+        }
+        this.dodgeSignal = 0;
+        return true;
     }
 
     /** W24：在视线前 0.5 格生成一面 3 秒的防御阵（每 tick 跟随视线，见 MagicFormationEntity）。 */
@@ -236,9 +259,9 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        // W19：先放魔法，再近战（16 格内每 3 秒一次施法；贴脸时仍会挥击）
-        this.goalSelector.addGoal(1, new LifelessCastGoal(this));
-        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.0, false));
+        // W26：先到位再攻击（SEEK / MOVE / SETTLE / WAIT / CAST，受击插入 DODGE）；
+        // 占住 MOVE + LOOK，有目标时 RandomStrollGoal 起不来，目标丢失后自动恢复游走。
+        this.goalSelector.addGoal(1, new LifelessCombatGoal(this));
         this.goalSelector.addGoal(7, new RandomStrollGoal(this, 0.8));
         this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
@@ -253,17 +276,45 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
     }
 
     /**
-     * W19/W20/W24：没有生命的魔法体也会用魔法——目标在 16 格内时每 3 秒施法一次，
-     * 模式按 {@link #MODE_POINT_CHANCE} / {@link #MODE_LINE_SINGLE_CHANCE} /
-     * {@link #MODE_LINE_SUSTAINED_CHANCE} 的累计权重随机。
+     * W26：没有生命的魔法体的战斗 goal —— <b>先到位、再攻击</b>。
      *
-     * <p>目标来自 {@link NearestAttackableTargetGoal}（不另写搜索）；只占 LOOK 旗标，
-     * 与近战 / 游走互不阻塞。冷却只存在 goal 实例里，不写存档。</p>
+     * <p>状态机：{@code SEEK → MOVE → SETTLE → WAIT → CAST}，受击时插入 {@code DODGE}。</p>
+     * <ul>
+     *   <li>{@code SEEK}：围绕目标 8~13 格随机找 10 个“能站人”的点，选离自己最近的；找不到就
+     *       先朝目标靠近；</li>
+     *   <li>{@code MOVE}：走路过去，目标移动超过 3 格立刻重新选位；</li>
+     *   <li>{@code SETTLE}：停下、转向目标，至少 5 tick；</li>
+     *   <li>{@code WAIT}：冷却未到就在原地等，冷却到 0 进 CAST；</li>
+     *   <li>{@code CAST}：确认路径已结束、水平速度平方 &lt; 0.0025、目标仍在 16 格内，才真正施法，
+     *       然后冷却 60 tick 并重新选位；</li>
+     *   <li>{@code DODGE}：{@link LifelessMagicBodyEntity#hurtServer} 必定发来的换位信号，
+     *       朝攻击者反方向 / 侧向 5 格移动，期间不施法并取消持续线式。</li>
+     * </ul>
      *
-     * <p>W20 起目标可以是任意生物（不再限定玩家）；已知取舍：本 goal 占 LOOK，
-     * 16 格内 {@link MeleeAttackGoal} 起不来，所以贴脸时只放法术不挥击。</p>
+     * <p>只占 MOVE + LOOK 旗标：有目标时游走起不来，目标丢失后 goal 停止、游走恢复。冷却只存在
+     * goal 实例里，不写存档。</p>
      */
-    private static final class LifelessCastGoal extends Goal {
+    private static final class LifelessCombatGoal extends Goal {
+
+        /** 期望的攻击距离下限 / 上限（格）。 */
+        private static final double PREFERRED_MIN = 8.0D;
+        private static final double PREFERRED_MAX = 13.0D;
+        /** 到位后至少停多少 tick 才施法。 */
+        private static final int SETTLE_TICKS = 5;
+        /** 目标相对“选位时位置”移动超过这么多格就重新选位。 */
+        private static final double TARGET_MOVE_TOLERANCE = 3.0D;
+        /** 距离攻击点多近算“到位”。 */
+        private static final double ARRIVE_DISTANCE = 1.5D;
+        /** 选攻击点 / 躲避点时的随机尝试次数。 */
+        private static final int SPOT_TRIES = 10;
+        /** 躲避的基础距离（格）。 */
+        private static final double DODGE_DISTANCE = 5.0D;
+        /** 施法前允许的最大水平速度平方（≈0.05 格/tick）。 */
+        private static final double STOP_SPEED_SQR = 0.0025D;
+        /** 躲避最多持续多少 tick。 */
+        private static final int DODGE_TICKS = 20;
+        /** 目标超出这个距离（格）就放弃战斗、恢复游走。 */
+        private static final double GIVE_UP_DISTANCE = 50.0D;
 
         private final LifelessMagicBodyEntity body;
         private int cooldown;
@@ -272,19 +323,49 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
         private Vec3 sustainedDirection = Vec3.ZERO;
         private LivingEntity sustainedTarget;
 
-        private LifelessCastGoal(LifelessMagicBodyEntity body) {
+        private State state = State.SEEK;
+        /** 当前状态已经持续多少 tick。 */
+        private int stateTicks;
+        /** 选好的攻击点 / 躲避点。 */
+        private Vec3 spot;
+        /** 选位时目标的位置，用来判断“目标移动超过阈值”。 */
+        private Vec3 anchorTargetPos;
+        private int dodgeTicks;
+
+        private LifelessCombatGoal(LifelessMagicBodyEntity body) {
             this.body = body;
-            this.setFlags(EnumSet.of(Goal.Flag.LOOK));
+            this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
         }
 
         @Override
         public boolean canUse() {
-            return this.sustainedTicksLeft > 0 || this.castTarget() != null;
+            LivingEntity target = this.combatTarget();
+            return target != null
+                    && this.body.distanceToSqr(target) <= GIVE_UP_DISTANCE * GIVE_UP_DISTANCE;
         }
 
         @Override
         public boolean canContinueToUse() {
             return this.canUse();
+        }
+
+        @Override
+        public void start() {
+            this.sustainedTicksLeft = 0;
+            this.sustainedTarget = null;
+            this.spot = null;
+            this.anchorTargetPos = null;
+            this.dodgeTicks = 0;
+            this.setState(State.SEEK);
+        }
+
+        @Override
+        public void stop() {
+            this.body.getNavigation().stop();
+            this.sustainedTicksLeft = 0;
+            this.sustainedTarget = null;
+            this.spot = null;
+            this.anchorTargetPos = null;
         }
 
         @Override
@@ -294,21 +375,229 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
 
         @Override
         public void tick() {
+            LivingEntity target = this.combatTarget();
+            if (target == null) {
+                return;
+            }
+            this.stateTicks++;
+            // W26：受击必定躲避（防御阵由 hurtServer 生成，允许边躲边有防御阵）
+            if (this.state != State.DODGE && this.body.consumeDodgeSignal()) {
+                this.beginDodge(target);
+                return;
+            }
             if (this.sustainedTicksLeft > 0) {
                 this.tickSustained();
                 return;
             }
-            LivingEntity target = this.castTarget();
-            if (target == null) {
+            switch (this.state) {
+                case SEEK -> this.tickSeek(target);
+                case MOVE -> this.tickMove(target);
+                case SETTLE -> this.tickSettle(target);
+                case WAIT -> this.tickWait(target);
+                case CAST -> this.tickCast(target);
+                case DODGE -> this.tickDodge(target);
+            }
+        }
+
+        /** 选位：围绕目标 8~13 格找可站立点，取离自己最近的一个。 */
+        private void tickSeek(LivingEntity target) {
+            Vec3 chosen = null;
+            double best = Double.MAX_VALUE;
+            for (int i = 0; i < SPOT_TRIES; i++) {
+                double angle = this.body.getRandom().nextDouble() * Math.PI * 2.0D;
+                double distance = PREFERRED_MIN
+                        + this.body.getRandom().nextDouble() * (PREFERRED_MAX - PREFERRED_MIN);
+                double x = target.getX() + Math.cos(angle) * distance;
+                double z = target.getZ() + Math.sin(angle) * distance;
+                BlockPos stand = this.findStandPos(x, z, target.getY());
+                if (stand == null) {
+                    continue;
+                }
+                double fromBody = this.body.position().distanceToSqr(Vec3.atBottomCenterOf(stand));
+                if (fromBody < best) {
+                    best = fromBody;
+                    chosen = Vec3.atBottomCenterOf(stand);
+                }
+            }
+            if (chosen == null) {
+                // 窄洞 / 悬空：先朝目标靠近，到位后再选位
+                chosen = target.position();
+            }
+            this.spot = chosen;
+            this.anchorTargetPos = target.position();
+            this.setState(State.MOVE);
+            this.body.getNavigation().moveTo(chosen.x, chosen.y, chosen.z, 1.0D);
+        }
+
+        /** 走到攻击点；目标移动超过 3 格就重新选位。 */
+        private void tickMove(LivingEntity target) {
+            if (this.targetMoved(target)) {
+                this.setState(State.SEEK);
                 return;
             }
+            if (!this.body.getNavigation().isDone()) {
+                return;
+            }
+            if (this.body.position().distanceToSqr(this.spot) <= ARRIVE_DISTANCE * ARRIVE_DISTANCE) {
+                this.body.getNavigation().stop();
+                this.setState(State.SETTLE);
+                return;
+            }
+            // 路径结束但没到位（被挡 / 目标点在上方）：每 10 tick 重试，60 tick 后重新选位
+            if (this.stateTicks % 10 == 0) {
+                this.body.getNavigation().moveTo(this.spot.x, this.spot.y, this.spot.z, 1.0D);
+            }
+            if (this.stateTicks > 60) {
+                this.setState(State.SEEK);
+            }
+        }
+
+        /** 到位后停下、转向目标，至少 {@link #SETTLE_TICKS} tick。 */
+        private void tickSettle(LivingEntity target) {
+            this.body.getNavigation().stop();
             this.body.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            if (this.targetMoved(target)) {
+                this.setState(State.SEEK);
+                return;
+            }
+            if (this.stateTicks < SETTLE_TICKS) {
+                return;
+            }
+            this.setState(this.cooldown > 0 ? State.WAIT : State.CAST);
+        }
+
+        /** 冷却未到：原地停住、转向目标、倒计时。 */
+        private void tickWait(LivingEntity target) {
+            this.body.getNavigation().stop();
+            this.body.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            if (this.targetMoved(target)) {
+                this.setState(State.SEEK);
+                return;
+            }
             if (this.cooldown > 0) {
                 this.cooldown--;
+            }
+            if (this.cooldown <= 0) {
+                this.anchorTargetPos = target.position();
+                this.setState(State.CAST);
+            }
+        }
+
+        /** 施法：必须真的停稳（路径结束 + 水平速度接近 0）且在 16 格内。 */
+        private void tickCast(LivingEntity target) {
+            this.body.getLookControl().setLookAt(target, 30.0F, 30.0F);
+            Vec3 movement = this.body.getDeltaMovement();
+            boolean still = movement.x * movement.x + movement.z * movement.z < STOP_SPEED_SQR;
+            boolean inRange = this.body.distanceToSqr(target) <= CAST_RANGE * CAST_RANGE;
+            if (!still || !inRange || !this.body.getNavigation().isDone()) {
+                // 边跑边打不算“到位”：回 SEEK 重新找位
+                this.setState(State.SEEK);
                 return;
             }
-            this.cooldown = CAST_INTERVAL_TICKS;
+            this.body.getNavigation().stop();
             this.cast(target);
+            this.cooldown = CAST_INTERVAL_TICKS;
+            this.anchorTargetPos = target.position();
+            // 施法后立刻换位，下一次仍然是“到位再打”
+            this.setState(State.SEEK);
+        }
+
+        /** 受击躲避：朝攻击者反方向 / 侧向 5 格换位，期间不施法。 */
+        private void beginDodge(LivingEntity target) {
+            this.sustainedTicksLeft = 0;
+            this.sustainedTarget = null;
+            this.sustainedDirection = Vec3.ZERO;
+            LivingEntity threat = this.body.getLastHurtByMob();
+            if (threat == null) {
+                threat = target;
+            }
+            Vec3 away = this.body.position().subtract(threat.position());
+            away = new Vec3(away.x, 0.0D, away.z);
+            if (away.lengthSqr() < 1.0E-4D) {
+                away = new Vec3(this.body.getRandom().nextDouble() - 0.5D, 0.0D,
+                        this.body.getRandom().nextDouble() - 0.5D);
+                if (away.lengthSqr() < 1.0E-4D) {
+                    away = new Vec3(1.0D, 0.0D, 0.0D);
+                }
+            }
+            away = away.normalize();
+            Vec3 chosen = null;
+            for (int i = 0; i < SPOT_TRIES; i++) {
+                // 在“远离攻击者”的方向上左右各偏 90°，避免退到墙里
+                double angle = (this.body.getRandom().nextDouble() - 0.5D) * Math.PI;
+                double cos = Math.cos(angle);
+                double sin = Math.sin(angle);
+                double dx = away.x * cos - away.z * sin;
+                double dz = away.x * sin + away.z * cos;
+                double x = this.body.getX() + dx * DODGE_DISTANCE;
+                double z = this.body.getZ() + dz * DODGE_DISTANCE;
+                BlockPos stand = this.findStandPos(x, z, this.body.getY());
+                if (stand != null) {
+                    chosen = Vec3.atBottomCenterOf(stand);
+                    break;
+                }
+            }
+            if (chosen == null) {
+                chosen = this.body.position().add(away.scale(3.0D));
+            }
+            this.spot = chosen;
+            this.dodgeTicks = DODGE_TICKS;
+            this.setState(State.DODGE);
+            this.body.getNavigation().moveTo(chosen.x, chosen.y, chosen.z, 1.2D);
+        }
+
+        private void tickDodge(LivingEntity target) {
+            if (this.dodgeTicks > 0) {
+                this.dodgeTicks--;
+            }
+            LivingEntity threat = this.body.getLastHurtByMob();
+            this.body.getLookControl().setLookAt(threat != null ? threat : target, 30.0F, 30.0F);
+            boolean arrived = this.body.position().distanceToSqr(this.spot)
+                    <= ARRIVE_DISTANCE * ARRIVE_DISTANCE;
+            if (arrived || this.dodgeTicks <= 0) {
+                this.body.getNavigation().stop();
+                this.anchorTargetPos = target.position();
+                this.setState(State.SEEK);
+            }
+        }
+
+        /** 在 (x, z) 附近找一个能站人的位置：脚 / 头两格空气、脚下固体。 */
+        private BlockPos findStandPos(double x, double z, double aroundY) {
+            int floorX = Mth.floor(x);
+            int floorZ = Mth.floor(z);
+            int baseY = Mth.floor(aroundY);
+            Level level = this.body.level();
+            for (int dy = 3; dy >= -6; dy--) {
+                int y = baseY + dy;
+                if (y <= level.getMinY() + 1 || y >= level.getMaxY() - 1) {
+                    continue;
+                }
+                BlockPos pos = new BlockPos(floorX, y, floorZ);
+                if (!level.getBlockState(pos).isAir()) {
+                    continue;
+                }
+                if (!level.getBlockState(pos.above()).isAir()) {
+                    continue;
+                }
+                BlockState below = level.getBlockState(pos.below());
+                if (below.isAir() || below.liquid()) {
+                    continue;
+                }
+                return pos;
+            }
+            return null;
+        }
+
+        /** 目标相对选位时位置移动超过 {@link #TARGET_MOVE_TOLERANCE} 格。 */
+        private boolean targetMoved(LivingEntity target) {
+            return this.anchorTargetPos != null
+                    && target.position().distanceToSqr(this.anchorTargetPos)
+                    > TARGET_MOVE_TOLERANCE * TARGET_MOVE_TOLERANCE;
+        }
+
+        private void setState(State state) {
+            this.state = state;
+            this.stateTicks = 0;
         }
 
         /** W25：按权重选模式（点式 70% / 单发线式 20% / 持续线式 3% / 攻击魔法阵 7%）。 */
@@ -358,8 +647,12 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
             }
         }
 
-        /** W20：当前目标须存活、非旁观 / 非创造玩家，且与自身距离 ≤ 16 格。 */
-        private LivingEntity castTarget() {
+        /**
+         * W26：战斗目标 —— 存活、非旁观 / 非创造玩家、非同类魔法体。
+         *
+         * <p>不再要求距离 ≤ 16：远距离只靠近、不施法（{@link #tickCast} 会再判一次射程）。</p>
+         */
+        private LivingEntity combatTarget() {
             LivingEntity target = this.body.getTarget();
             if (target == null || !target.isAlive() || target.isSpectator()
                     || target instanceof AbstractMagicBodyEntity) {
@@ -368,7 +661,23 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
             if (target instanceof Player player && player.isCreative()) {
                 return null;
             }
-            return this.body.distanceToSqr(target) <= CAST_RANGE * CAST_RANGE ? target : null;
+            return target;
+        }
+
+        /** 战斗状态。 */
+        private enum State {
+            /** 找攻击位。 */
+            SEEK,
+            /** 走向攻击位。 */
+            MOVE,
+            /** 到位后停下、转向目标。 */
+            SETTLE,
+            /** 冷却未到，原地等。 */
+            WAIT,
+            /** 施法一次。 */
+            CAST,
+            /** 受击后强制换位（优先级最高）。 */
+            DODGE
         }
     }
 }

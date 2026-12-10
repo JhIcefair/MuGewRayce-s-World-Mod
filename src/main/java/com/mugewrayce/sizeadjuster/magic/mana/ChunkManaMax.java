@@ -60,6 +60,16 @@ public final class ChunkManaMax {
         return maxFor(level, pos.x(), pos.z());
     }
 
+    /**
+     * W26：纯函数版 —— 给定种子 / 维度直接算，<b>不碰缓存</b>。
+     *
+     * <p>世界生成（{@code CrystalRichCaveFeature}）可能跑在 worker 线程，不能走
+     * {@link #CACHE} 那个普通 {@code HashMap}；这里只做哈希与插值，天然线程安全。</p>
+     */
+    public static int maxForSeed(long seed, ResourceKey<Level> dimension, int chunkX, int chunkZ) {
+        return computeMax(seed, saltFor(dimension), chunkX, chunkZ);
+    }
+
     /** 维度隔离用的稳定盐：`minecraft:overworld` 之类字符串的 `String.hashCode`（Java 规范固定）。 */
     static int saltFor(ResourceKey<Level> dimension) {
         return dimension.identifier().toString().hashCode();
