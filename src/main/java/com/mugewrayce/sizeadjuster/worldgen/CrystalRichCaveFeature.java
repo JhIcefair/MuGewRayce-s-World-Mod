@@ -35,13 +35,13 @@ import java.util.Set;
  *       用 2×2×2 的“空洞单元”制造成片缺口，再叠少量单块斑点，看起来像深暗之域的幽匿斑块 /
  *       冰封洞穴的浮冰，而不是零散几簇；</li>
  *   <li><b>埋藏簇</b>：65% 概率生成 1 簇、8~12 块；允许完全埋在石头里，作为挖矿时的补充；</li>
- *   <li><b>感知水晶</b>：每个富集区区块 <b>100%</b> 概率（20% × 5）；每区块最多 1 个。只长在
+ *   <li><b>感知水晶</b>：每个富集区区块 <b>50%</b> 概率；每区块最多 1 个。只长在
  *       “脚下是魔法水晶块、且水平有空气”的洞底点，因此生成出来必然至少一面暴露，
  *       不会长在石头 / 深板岩 / 其他方块上。</li>
  * </ul>
  *
  * <p>W29 起低魔力区由 {@code CrystalCaveZoneField} + {@code WorldGenManaGate} 在群系层直接排除，
- * 富集区只会在 {@code >= 50000} 的区块出现；特征内部不再做低魔力概率判断。</p>
+ * 富集区只会在 {@code >= 60000} 的区块出现；特征内部不再做低魔力概率判断。</p>
  *
  * <p>不替换空气 / 水 / 岩浆，不破坏洞穴结构；只用 feature 的 {@link RandomSource}，不用全局随机。
  * 写方块严格限制在本区块内，避免世界生成期触发邻居区块级联。</p>
@@ -74,8 +74,8 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
     /** 单块斑点跳过的概率（让边缘不整齐）。 */
     private static final float SPECKLE_CHANCE = 0.03F;
 
-    /** 感知水晶：每个富集区区块的生成概率（20% × 5 = 100%）。 */
-    private static final float PERCEPTION_CHANCE = 1.0F;
+    /** 感知水晶：每个富集区区块的生成概率。 */
+    private static final float PERCEPTION_CHANCE = 0.5F;
 
     private static final Direction[] HORIZONTAL = {
             Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
@@ -225,7 +225,7 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /**
-     * W31：感知水晶 —— 每个富集区区块 100% 概率（20% × 5），每区块最多 1 个。
+     * W32：感知水晶 —— 每个富集区区块 50% 概率，每区块最多 1 个。
      *
      * <p>只从“脚下是魔法水晶块、且水平有空气”的洞底点里选；生成出来必然至少一面暴露，
      * 并且只长在魔法水晶块上，不会长在石头 / 深板岩 / 其他方块上。没有这样的点就跳过，

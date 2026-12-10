@@ -43,7 +43,7 @@ public final class CrystalWorldgen {
                 CrystalCaveZoneField.MAX_DIAMETER, CrystalCaveZoneField.MIN_DIAMETER,
                 CrystalCaveZoneField.MIN_Y, CrystalCaveZoneField.MAX_Y,
                 CrystalCaveZoneField.ZONE_CHANCE);
-        SizeAdjusterMod.LOGGER.info("感知水晶：100% 生成（20%×5），只生成在魔法水晶块上");
+        SizeAdjusterMod.LOGGER.info("感知水晶：50% 生成，只生成在魔法水晶块上");
     }
 
     private static ResourceKey<PlacedFeature> key(String id) {
