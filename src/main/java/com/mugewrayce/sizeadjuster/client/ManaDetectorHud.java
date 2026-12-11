@@ -41,6 +41,8 @@ import java.util.Arrays;
  *       W34：没找到时同一位置显示红色 {@code X}，并在准星下方限时显示
  *       “附近 6400 格范围内未找到富集区”；文字 5 秒后消失，X 仍按原规则保留到
  *       切物品 / 重扫；
+ *       W35：开启“仅高魔力值区域”后只探测 {@code >= 50000} 的富集区，未找到文案改为
+ *       “附近 6400 格范围内未找到高魔力值富集区”；
  *       切物品 / 丢出 / 再拿起即清空，必须重新右键。指向不受 HUD 总开关影响。</li>
  * </ul>
  */
@@ -100,6 +102,8 @@ public final class ManaDetectorHud {
     private static boolean zoneMissing;
     /** W34：未找到文字剩余显示 tick；到 0 后只保留 X。 */
     private static int notFoundTextTicks;
+    /** W35：上一次 tick 看到的“仅高魔力值区域”开关，切换时清掉旧目标。 */
+    private static boolean lastHighOnly;
 
     private ManaDetectorHud() {
     }
@@ -121,6 +125,7 @@ public final class ManaDetectorHud {
         zonePending = false;
         zoneMissing = false;
         notFoundTextTicks = 0;
+        lastHighOnly = false;
     }
 
     /** 服务端即时回包（只接受 25 个值，且只在仍手持时写入）。 */
@@ -184,6 +189,16 @@ public final class ManaDetectorHud {
         }
         if (!ManaDetectorSettings.zoneEnabled()) {
             // 关掉富集区探测后旧目标不再保留，重新开启必须重新右键
+            zoneTarget = null;
+            zoneMissing = false;
+            notFoundTextTicks = 0;
+            pendingSeq = 0;
+            zonePending = false;
+        }
+        boolean highOnly = ManaDetectorSettings.highOnly();
+        if (highOnly != lastHighOnly) {
+            // W35：切换“仅高魔力值区域”后旧目标可能不再符合条件，清掉等下一次右键
+            lastHighOnly = highOnly;
             zoneTarget = null;
             zoneMissing = false;
             notFoundTextTicks = 0;
@@ -279,8 +294,10 @@ public final class ManaDetectorHud {
                         graphics.guiHeight() / 2 - 4 - ZONE_MARKER_LIFT, COLOR_MISSING);
             }
             if (notFoundTextTicks > 0) {
-                Component text = Component.translatable(
-                        "message.mugewrayce-mod.mana_detector.zone_not_found",
+                String key = ManaDetectorSettings.highOnly()
+                        ? "message.mugewrayce-mod.mana_detector.zone_not_found_high"
+                        : "message.mugewrayce-mod.mana_detector.zone_not_found";
+                Component text = Component.translatable(key,
                         ManaDetectorZoneRequestPayload.SEARCH_RADIUS);
                 graphics.centeredText(minecraft.font, text,
                         graphics.guiWidth() / 2,

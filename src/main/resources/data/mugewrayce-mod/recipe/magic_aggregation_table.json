@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": "minecraft:copper_ingot",
+    "B": "mugewrayce-mod:magic_crystal"
+  },
+  "pattern": [
+    "A",
+    "B",
+    "A"
+  ],
+  "result": {
+    "id": "mugewrayce-mod:magic_aggregation_table"
+  }
+}

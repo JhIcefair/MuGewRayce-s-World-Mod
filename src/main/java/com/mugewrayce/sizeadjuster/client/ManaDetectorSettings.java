@@ -13,10 +13,12 @@ import java.util.Properties;
 /**
  * 魔力值探测器的客户端本地设置（W25）。
  *
- * <p>存 {@code config/mugewrayce-mod-client.properties}，两个键：</p>
+ * <p>存 {@code config/mugewrayce-mod-client.properties}，三个键：</p>
  * <ul>
  *   <li>{@code mana_detector.hud}：HUD 总开关，默认 <b>true</b>；</li>
- *   <li>{@code mana_detector.zone}：右键探测富集区，默认 <b>false</b>。</li>
+ *   <li>{@code mana_detector.zone}：右键探测富集区，默认 <b>false</b>；</li>
+ *   <li>{@code mana_detector.high_only}：仅探测高魔力（{@code >= 50000}）区域内的富集区，
+ *       默认 <b>false</b>（任何富集区都探测）。</li>
  * </ul>
  *
  * <p>设置只在本机生效、不上传服务器（多人服务器每个客户端各存各的）；读写失败只记日志、
@@ -27,9 +29,11 @@ public final class ManaDetectorSettings {
     private static final String FILE_NAME = "mugewrayce-mod-client.properties";
     private static final String KEY_HUD = "mana_detector.hud";
     private static final String KEY_ZONE = "mana_detector.zone";
+    private static final String KEY_HIGH_ONLY = "mana_detector.high_only";
 
     private static boolean hudEnabled = true;
     private static boolean zoneEnabled;
+    private static boolean highOnly;
     private static boolean loaded;
 
     private ManaDetectorSettings() {
@@ -45,6 +49,11 @@ public final class ManaDetectorSettings {
         return zoneEnabled;
     }
 
+    public static boolean highOnly() {
+        load();
+        return highOnly;
+    }
+
     public static void setHudEnabled(boolean enabled) {
         load();
         hudEnabled = enabled;
@@ -54,6 +63,12 @@ public final class ManaDetectorSettings {
     public static void setZoneEnabled(boolean enabled) {
         load();
         zoneEnabled = enabled;
+        save();
+    }
+
+    public static void setHighOnly(boolean enabled) {
+        load();
+        highOnly = enabled;
         save();
     }
 
@@ -76,6 +91,7 @@ public final class ManaDetectorSettings {
         }
         hudEnabled = Boolean.parseBoolean(properties.getProperty(KEY_HUD, "true"));
         zoneEnabled = Boolean.parseBoolean(properties.getProperty(KEY_ZONE, "false"));
+        highOnly = Boolean.parseBoolean(properties.getProperty(KEY_HIGH_ONLY, "false"));
     }
 
     private static void save() {
@@ -86,6 +102,7 @@ public final class ManaDetectorSettings {
         Properties properties = new Properties();
         properties.setProperty(KEY_HUD, Boolean.toString(hudEnabled));
         properties.setProperty(KEY_ZONE, Boolean.toString(zoneEnabled));
+        properties.setProperty(KEY_HIGH_ONLY, Boolean.toString(highOnly));
         try {
             Path parent = file.getParent();
             if (parent != null) {

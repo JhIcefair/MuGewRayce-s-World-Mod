@@ -32,10 +32,14 @@ import java.util.stream.Stream;
  *
  * <ul>
  *   <li>只对主世界（参数表里含 {@code lush_caves}）生效；下界 / 末地不处理；</li>
- *   <li>{@link WorldGenManaGate} 未装入或区块魔力 {@code < 50000} 时不处理；</li>
+ *   <li>{@link WorldGenManaGate} 未装入时不处理；区块最大魔力值 {@code < 10000} 时
+ *       {@link CrystalCaveZoneField} 不会给出 zone；50000 以上 / 以下分别走大 zone / 小 zone；</li>
  *   <li>命中 zone 时直接返回 {@code crystal_rich_cave}，否则走原版逻辑；</li>
  *   <li>把 crystal holder 追加进 {@code possibleBiomes}，避免它不在群系集合里。</li>
  * </ul>
+ *
+ * <p>W35：不再在这里单独要求 {@code >= 50000}；低魔力 zone（1 万~5 万）也由区域场判定，
+ * 否则低魔力富集区永远进不了群系层。</p>
  *
  * <p>这样繁茂洞穴与滴水石洞穴的参数点完全不动；zone 外它们仍是原版，zone 内才由本模组覆盖。</p>
  */
@@ -57,9 +61,6 @@ public abstract class CrystalCaveBiomeMixin {
                                         Climate.Sampler sampler,
                                         CallbackInfoReturnable<Holder<Biome>> cir) {
         if (!WorldGenManaGate.isInstalled() || !this.w29$isOverworld()) {
-            return;
-        }
-        if (!WorldGenManaGate.isHighMana(quartX >> 2, quartZ >> 2)) {
             return;
         }
         if (!CrystalCaveZoneField.containsQuart(quartX, quartY, quartZ)) {

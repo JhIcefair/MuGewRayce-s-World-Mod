@@ -155,7 +155,8 @@ public class MuGewRayceModClient implements ClientModInitializer {
                 // W26：每次右键都是独立的新探测 —— 先清旧符号，只认这一次的回包
                 int seq = ++zoneSeq;
                 ManaDetectorHud.beginZoneScan(seq);
-                ClientPlayNetworking.send(new ManaDetectorZoneRequestPayload(seq));
+                ClientPlayNetworking.send(new ManaDetectorZoneRequestPayload(
+                        seq, ManaDetectorSettings.highOnly()));
             }
 
             @Override
