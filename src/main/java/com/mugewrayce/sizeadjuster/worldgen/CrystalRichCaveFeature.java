@@ -111,7 +111,7 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
         ChunkPos chunk = ChunkPos.containing(origin);
         int centerX = chunk.getMiddleBlockX();
         int centerZ = chunk.getMiddleBlockZ();
-        CrystalCaveZoneField.Zone zone = CrystalCaveZoneField.zoneAt(centerX, centerZ);
+        CrystalCaveZoneField.Zone zone = zoneForChunk(chunk);
         // 区块中心不在 zone 内（区块边缘）时，退回按区块魔力值判断档位。
         boolean low = zone != null
                 ? !zone.high()
@@ -129,6 +129,44 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
         }
         placed |= placePerceptionCrystal(level, random, chunk, scan, PERCEPTION_HIGH_CHANCE);
         return placed;
+    }
+
+    /**
+     * W35：取本区块内覆盖最多的 zone（4×4 采样），避免区块中心刚好落在 zone 外时用错档位。
+     *
+     * <p>高 / 低 zone 在区块边缘可能各占一部分；取采样点数多的一档，并返回该档的一个 zone，
+     * 用于低魔力档的纵向范围。</p>
+     */
+    private static CrystalCaveZoneField.Zone zoneForChunk(ChunkPos chunk) {
+        int minX = chunk.getMinBlockX();
+        int minZ = chunk.getMinBlockZ();
+        CrystalCaveZoneField.Zone highZone = null;
+        CrystalCaveZoneField.Zone lowZone = null;
+        int highCount = 0;
+        int lowCount = 0;
+        for (int dx = 2; dx <= 14; dx += 4) {
+            for (int dz = 2; dz <= 14; dz += 4) {
+                CrystalCaveZoneField.Zone zone = CrystalCaveZoneField.zoneAt(minX + dx, minZ + dz);
+                if (zone == null) {
+                    continue;
+                }
+                if (zone.high()) {
+                    highCount++;
+                    if (highZone == null) {
+                        highZone = zone;
+                    }
+                } else {
+                    lowCount++;
+                    if (lowZone == null) {
+                        lowZone = zone;
+                    }
+                }
+            }
+        }
+        if (highCount == 0 && lowCount == 0) {
+            return null;
+        }
+        return highCount > lowCount ? highZone : lowZone;
     }
 
     /**
