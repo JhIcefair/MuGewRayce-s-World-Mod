@@ -155,7 +155,8 @@ public class MuGewRayceModClient implements ClientModInitializer {
                 // W26：每次右键都是独立的新探测 —— 先清旧符号，只认这一次的回包
                 int seq = ++zoneSeq;
                 ManaDetectorHud.beginZoneScan(seq);
-                ClientPlayNetworking.send(new ManaDetectorZoneRequestPayload(seq));
+                ClientPlayNetworking.send(new ManaDetectorZoneRequestPayload(
+                        seq, ManaDetectorSettings.highOnly()));
             }
 
             @Override
@@ -262,20 +263,12 @@ public class MuGewRayceModClient implements ClientModInitializer {
         ManaDetectorHud.register();
         ClientPlayNetworking.registerGlobalReceiver(ManaDetectorResultPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> ManaDetectorHud.accept(payload.values())));
-        // W25：富集区探测回包（找到 → HUD 中心指向；没找到 → action bar 提示）
+        // W25：富集区探测回包（找到 → HUD 中心指向；没找到 → HUD 红色 X + 准星下方限时文字）
         // W26：只采用最后一次请求的回包；过期回包不画符号、也不弹提示
         ClientPlayNetworking.registerGlobalReceiver(ManaDetectorZoneResultPayload.TYPE, (payload, context) ->
-                context.client().execute(() -> {
-                    boolean applied = ManaDetectorHud.acceptZone(
-                            payload.seq(), payload.found(), payload.x(), payload.y(), payload.z());
-                    if (applied && !payload.found()) {
-                        Minecraft minecraft = Minecraft.getInstance();
-                        if (minecraft.player != null) {
-                            minecraft.player.sendOverlayMessage(Component.translatable(
-                                    "message.mugewrayce-mod.mana_detector.zone_not_found"));
-                        }
-                    }
-                }));
+                context.client().execute(() ->
+                        ManaDetectorHud.acceptZone(
+                                payload.seq(), payload.found(), payload.x(), payload.y(), payload.z())));
 
         // W15：考试 HUD（屏幕两行；只有发起者会收到包）
         com.mugewrayce.sizeadjuster.client.ExamHudRenderer.register();
