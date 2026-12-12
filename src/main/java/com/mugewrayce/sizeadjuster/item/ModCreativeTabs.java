@@ -38,6 +38,7 @@ public final class ModCreativeTabs {
                     output.accept(ModItems.equipoiseBow);
                     output.accept(ModItems.zeroReset);
                     output.accept(ModItems.bookOfLing);
+                    output.accept(ModItems.modBooklet);
                     output.accept(ModItems.originToken);
                     output.accept(ModItems.baishanBag);
                     output.accept(ModItems.equipoiseHalo);

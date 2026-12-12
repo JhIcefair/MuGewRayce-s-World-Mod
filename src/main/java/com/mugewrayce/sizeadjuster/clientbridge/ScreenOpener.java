@@ -12,6 +12,9 @@ public interface ScreenOpener {
     /** 打开柃之册的功能选择 GUI。 */
     void openBookOfLing();
 
+    /** 打开模组介绍册三栏 GUI（独立物品右键直达）。 */
+    void openModBooklet();
+
     /** 打开角色切换 GUI。 */
     void openRoleSwitch();
 

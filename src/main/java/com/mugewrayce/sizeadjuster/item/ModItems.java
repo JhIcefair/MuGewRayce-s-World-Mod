@@ -47,6 +47,9 @@ public final class ModItems {
     /** 柃之册（Book of Ling）：自家书贴图；右键打开功能选择 GUI。 */
     public static Item bookOfLing;
 
+    /** 模组介绍册（Mod Booklet）：独立物品，右键直接打开三栏介绍册 GUI。 */
+    public static Item modBooklet;
+
     /** 归零（Zero Reset）：自家贴图/模型，手持姿态见模型 display；右键直接发射箭矢。 */
     public static Item zeroReset;
 
@@ -71,7 +74,8 @@ public final class ModItems {
                 EquipoiseCrystalItem::new);
 
         // 起源令牌：由原分类图标物品转为实际物品（贴图 2.png 不变），右键仅右臂举平（BRUSH 单臂动画）
-        originToken = registerItem("origin_token", base(new Item.Properties()),
+        // 按用户要求只保留普通物品属性，不再带火焰免疫 / 不可破坏。
+        originToken = registerItem("origin_token", new Item.Properties(),
                 props -> new LiftableItem(props, ItemUseAnimation.BRUSH));
 
         // 净化法杖：右键长按施法，按 StaffCastModes 的 7 种模式释放
@@ -89,6 +93,10 @@ public final class ModItems {
 
         // 柃之册：模型贴图套用自家书贴图（10.png）；右键打开功能选择 GUI
         bookOfLing = registerItem("book_of_ling", new Item.Properties(), BookOfLingItem::new);
+
+        // 模组介绍册：独立物品（贴图 ls\48.png）；右键直接打开三栏介绍册 GUI，
+        // 柃之册中的同名入口保留，二者打开同一个 BookletScreen。
+        modBooklet = registerItem("mod_booklet", new Item.Properties(), ModBookletItem::new);
 
         // 归零：右键直接发射箭矢；火焰免疫 + 不可破坏
         zeroReset = registerItem("zero_reset", base(new Item.Properties()), ZeroResetItem::new);
@@ -108,9 +116,9 @@ public final class ModItems {
                         .component(DataComponents.EQUIPPABLE, haloEquippable())));
 
         // 生命转换令牌：右键打开角色切换 GUI（默认/魔法体/特殊-icefair）；
-        // 火焰免疫 + 不可破坏（同净化系列）；模型/手持样式同起源令牌；贴图 ls\17.png
+        // 按用户要求只保留普通物品属性，不再带火焰免疫 / 不可破坏；模型/手持样式同起源令牌；贴图 ls\17.png
         lifeConversionToken = registerItem("life_conversion_token",
-                base(new Item.Properties()), LifeConversionTokenItem::new);
+                new Item.Properties(), LifeConversionTokenItem::new);
     }
 
     /**

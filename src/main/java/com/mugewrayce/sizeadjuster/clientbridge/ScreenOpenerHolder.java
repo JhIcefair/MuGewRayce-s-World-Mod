@@ -14,6 +14,10 @@ public final class ScreenOpenerHolder {
         }
 
         @Override
+        public void openModBooklet() {
+        }
+
+        @Override
         public void openRoleSwitch() {
         }
 
@@ -70,6 +74,10 @@ public final class ScreenOpenerHolder {
 
     public static void openBookOfLing() {
         opener.openBookOfLing();
+    }
+
+    public static void openModBooklet() {
+        opener.openModBooklet();
     }
 
     public static void openRoleSwitch() {

@@ -9,11 +9,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 模组介绍册数据源：从 jar 内 {@code /assets/mugewrayce-mod/booklet/<id>.md} 读取并解析。
+ * 模组介绍册数据源：从 jar 内 {@code /assets/mugewrayce-mod/booklet/<id>.txt} 读取并解析。
  *
- * <p>文件格式约定：首行 {@code # 标题} 作为整册标题，{@code ## 二级标题} 划分节，
- * 其余行原样作为该节正文（由 {@link BookletScreen} 做简单的 Markdown 清理与换行）。
- * 08 / 09 / 12 三份没有 {@code ##}，解析后生成一个标题为空的“正文”节。</p>
+ * <p>文件是<b>纯文本</b>，不使用 Markdown 语法。格式约定：</p>
+ * <ul>
+ *   <li>首个非空行：整册标题（不再带 {@code #}）；</li>
+ *   <li>{@code ==== 标题 ====}：划分节；</li>
+ *   <li>{@code ■ 小标题}：节内小标题（由 {@link BookletScreen} 着色显示）；</li>
+ *   <li>其余行原样作为正文，列表使用 {@code •}，表格已拆成“标签 + 　列名：值”的普通文本行。</li>
+ * </ul>
+ *
+ * <p>08 / 09 / 12 三份没有节标记，解析后生成一个标题为空的“正文”节。</p>
  *
  * <p>任何读取 / 解析失败都只记 debug 日志并返回空节列表，不能让客户端崩掉。</p>
  */
@@ -72,7 +78,7 @@ public final class BookletRepository {
     }
 
     private static BookletFile load(String id) {
-        String path = ROOT + id + ".md";
+        String path = ROOT + id + ".txt";
         try (InputStream in = BookletRepository.class.getResourceAsStream(path)) {
             if (in == null) {
                 LOGGER.debug("介绍册缺少资源：{}", path);
@@ -101,8 +107,12 @@ public final class BookletRepository {
         String title = id;
         if (index < lines.length) {
             String first = lines[index].trim();
+            // 兼容旧的 Markdown 标题：新资源本身不带 '#'。
             if (first.startsWith("# ")) {
                 title = first.substring(2).trim();
+                index++;
+            } else if (!first.isEmpty()) {
+                title = first;
                 index++;
             }
         }
@@ -115,11 +125,12 @@ public final class BookletRepository {
         for (int i = index; i < lines.length; i++) {
             String line = lines[i];
             String trimmed = line.trim();
-            if (trimmed.startsWith("## ")) {
+            String sectionTitle = sectionTitle(trimmed);
+            if (sectionTitle != null) {
                 if (currentTitle != null) {
                     sections.add(new Section(currentTitle, trimBlank(currentLines)));
                 }
-                currentTitle = trimmed.substring(3).trim();
+                currentTitle = sectionTitle;
                 currentLines = new ArrayList<>();
             } else if (currentTitle == null) {
                 preamble.add(line);
@@ -132,12 +143,12 @@ public final class BookletRepository {
         }
 
         if (sections.isEmpty()) {
-            // 无 ## 的文件：除 # 外的全部行归入“正文”节。
+            // 无节标记的文件：除标题外的全部行归入“正文”节。
             sections.add(new Section("", trimBlank(preamble)));
         } else {
             List<String> preface = trimBlank(preamble);
             if (!preface.isEmpty()) {
-                // 有 ## 的文件（如 11-指令）：开头引导内容并入第一节，保证中列只显示 ## 标题。
+                // 有节标记的文件：开头引导内容并入第一节，保证中列只显示节标题。
                 Section first = sections.get(0);
                 List<String> merged = new ArrayList<>(preface);
                 merged.add("");
@@ -147,6 +158,14 @@ public final class BookletRepository {
         }
 
         return new BookletFile(id, title, List.copyOf(sections));
+    }
+
+    /** 识别 {@code ==== 标题 ====}；不是节标记时返回 null。 */
+    private static String sectionTitle(String trimmed) {
+        if (trimmed.length() < 9 || !trimmed.startsWith("====") || !trimmed.endsWith("====")) {
+            return null;
+        }
+        return trimmed.substring(4, trimmed.length() - 4).trim();
     }
 
     /** 去掉首尾空行（不修改传入列表，返回不可变副本）。 */

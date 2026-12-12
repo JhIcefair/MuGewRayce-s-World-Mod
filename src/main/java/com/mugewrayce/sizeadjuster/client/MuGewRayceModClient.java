@@ -86,6 +86,13 @@ public class MuGewRayceModClient implements ClientModInitializer {
             }
 
             @Override
+            public void openModBooklet() {
+                // 独立“模组介绍册”物品：右键直接打开三栏 GUI，不经过柃之册一级界面。
+                // parent 传 null，关闭 / ESC 直接回到游戏。
+                Minecraft.getInstance().setScreen(new BookletScreen());
+            }
+
+            @Override
             public void openRoleSwitch() {
                 Minecraft.getInstance().setScreen(new RoleSwitchScreen());
             }

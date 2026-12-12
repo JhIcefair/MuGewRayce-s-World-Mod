@@ -22,9 +22,10 @@ import java.util.regex.Pattern;
  *   <li>右列：当前二级标题的正文，支持鼠标滚轮滚动，超出面板时用 scissor 裁剪。</li>
  * </ul>
  *
- * <p>左 / 中列可点击切换；底部“关闭”按钮与 ESC 都返回上一级柃之册界面。
- * 正文只做简单 Markdown 清理（粗体标记、列表符号、引用、分隔线、表格、代码围栏、
- * {@code ###} 小标题、链接），颜色全部使用非 0 alpha。</p>
+ * <p>左 / 中列可点击切换；底部“关闭”按钮与 ESC 都返回上一级界面：
+ * 从柃之册进入时返回功能选择 GUI，从独立“模组介绍册”物品进入时直接返回游戏。
+ * 正文是纯文本，不再显示 Markdown 标记；{@code ■} 开头的小标题用黄色显示，
+ * 列表使用 {@code •}，表格已预先拆成普通文本行。</p>
  *
  * <p>26.1 中 {@link Screen#extractRenderState} 只负责绘制 renderable widgets，
  * 因此这里先画面板 / 三栏内容，再调用 super 让“关闭”按钮盖在最上层。</p>
@@ -230,7 +231,7 @@ public class BookletScreen extends Screen {
         this.clampScrolls();
     }
 
-    /** 把当前节的 Markdown 行转成可绘制的行（已按右列宽度换行）。 */
+    /** 把当前节的纯文本行转成可绘制的行（已按右列宽度换行）。 */
     private void rebuildContent() {
         List<DisplayLine> out = new ArrayList<>();
         BookletRepository.Section section = this.currentSection();
@@ -255,6 +256,11 @@ public class BookletScreen extends Screen {
                 }
                 if (trimmed.matches("-{3,}")) {
                     out.add(DIVIDER);
+                    continue;
+                }
+                if (trimmed.startsWith("■ ")) {
+                    this.addWrapped(out, trimmed.substring(2).trim(),
+                            COLOR_SUBHEADING, width, 0);
                     continue;
                 }
                 if (trimmed.startsWith("### ")) {
