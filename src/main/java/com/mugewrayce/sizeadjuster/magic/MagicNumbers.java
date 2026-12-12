@@ -167,7 +167,7 @@ public final class MagicNumbers {
         return physicalDamage * multiplier;
     }
 
-    /** 时间暂停启动耗魔：5 / 区块。 */
+    /** 时间暂停启动耗魔：5 / 区块；维持 1 / 区块 / 秒。 */
     public static int timePauseStartCost(int chunks) {
         return MANA_TIME_PAUSE_PER_CHUNK * Math.max(0, chunks);
     }

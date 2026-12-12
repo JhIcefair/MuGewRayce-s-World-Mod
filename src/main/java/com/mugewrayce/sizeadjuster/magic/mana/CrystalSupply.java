@@ -47,6 +47,15 @@ public final class CrystalSupply {
 
     /** 快捷栏 → 主背包，取第一枚“开着供能且还有魔力”的普通水晶。 */
     public static Supply find(ServerPlayer player) {
+        return find(player, false);
+    }
+
+    /** W36：取第一枚“开着供能 + 自动供能 + 还有魔力”的水晶，供时间暂停兜底。 */
+    public static Supply findAuto(ServerPlayer player) {
+        return find(player, true);
+    }
+
+    private static Supply find(ServerPlayer player, boolean autoOnly) {
         Inventory inventory = player.getInventory();
         for (int slot = 0; slot < USABLE_SLOTS; slot++) {
             ItemStack stack = inventory.getItem(slot);
@@ -55,6 +64,9 @@ public final class CrystalSupply {
             }
             CrystalData data = stack.getOrDefault(ModComponents.CRYSTAL_DATA, CrystalData.DEFAULT);
             if (!data.supplyEnabled() || data.mana() <= 0) {
+                continue;
+            }
+            if (autoOnly && !data.autoSupplyEnabled()) {
                 continue;
             }
             return new Supply(slot, stack, data);

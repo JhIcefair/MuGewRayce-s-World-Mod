@@ -63,7 +63,8 @@ public class PerceptionCrystalBlock extends Block {
         if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
             int[] values = ProficiencyService.snapshot(serverPlayer);
             ServerPlayNetworking.send(serverPlayer, new ProficiencySnapshotPayload(
-                    values[0], values[1], values[2], ProficiencyService.isInfinity(serverPlayer)));
+                    values[0], values[1], values[2], values[3], values[4],
+                    ProficiencyService.isInfinity(serverPlayer)));
         }
         return InteractionResult.SUCCESS;
     }

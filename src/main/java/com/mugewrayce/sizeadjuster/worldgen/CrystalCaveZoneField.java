@@ -2,9 +2,7 @@ package com.mugewrayce.sizeadjuster.worldgen;
 
 import net.minecraft.core.BlockPos;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -69,8 +67,6 @@ public final class CrystalCaveZoneField {
     /** 低于该魔力值不生成任何富集区。 */
     public static final int LOW_MANA_FLOOR = 10000;
 
-    private static final ThreadLocal<ColumnCache> COLUMN_CACHE =
-            ThreadLocal.withInitial(ColumnCache::new);
     private static final ThreadLocal<CellCache> CELL_CACHE =
             ThreadLocal.withInitial(CellCache::new);
     private static final AtomicBoolean FIRST_HIT = new AtomicBoolean();
@@ -97,6 +93,29 @@ public final class CrystalCaveZoneField {
             return dx * dx + dz * dz <= (long) this.radius * this.radius;
         }
 
+        /**
+         * W36：quart 的 4×4×4 体积是否与圆柱 zone 相交。
+         *
+         * <p>不再只取 quart 最小角：小 zone 落在 quart 内部但最小角在圆外时，旧判定会把整个
+         * quart 排除，导致群系覆盖缺口。这里取 AABB 上离圆心最近的点做圆判定。</p>
+         */
+        public boolean intersectsQuart(int quartX, int quartY, int quartZ) {
+            int minX = quartX << 2;
+            int minZ = quartZ << 2;
+            int minY = quartY << 2;
+            int maxX = minX + 3;
+            int maxZ = minZ + 3;
+            int maxY = minY + 3;
+            if (maxY < this.minY || minY > this.maxY) {
+                return false;
+            }
+            int nearestX = Math.max(minX, Math.min(this.centerX, maxX));
+            int nearestZ = Math.max(minZ, Math.min(this.centerZ, maxZ));
+            long dx = (long) this.centerX - nearestX;
+            long dz = (long) this.centerZ - nearestZ;
+            return dx * dx + dz * dz <= (long) this.radius * this.radius;
+        }
+
         public int diameter() {
             return this.radius * 2;
         }
@@ -118,23 +137,23 @@ public final class CrystalCaveZoneField {
     /**
      * quart 坐标是否落在任意富集区 zone 内。
      *
-     * <p>先判纵向范围；同一 quart 列在纵向范围内结果相同，所以按 (qx, qz) 缓存候选 zone 列表，
-     * 再逐个做纵向 + 水平判定。纵向取 quart 中间高度，避免 4 格边界把矮 zone 整段漏掉。</p>
+     * <p>W36：按 quart 的 4×4×4 体积与 zone 求交，而不是只采最小角。这样小 zone 只要
+     * 与 quart 有任何重叠，该 quart 就会进 {@code crystal_rich_cave}，不会因为角点落在圆外
+     * 漏掉整段群系。</p>
      */
     public static boolean containsQuart(int quartX, int quartY, int quartZ) {
-        int sampleY = (quartY << 2) + 2;
-        if (sampleY < MIN_Y || sampleY > MAX_Y) {
-            return false;
-        }
         if (!WorldGenManaGate.isInstalled()) {
             return false;
         }
         long seed = WorldGenManaGate.seed();
-        int blockX = quartX << 2;
-        int blockZ = quartZ << 2;
-        for (Zone zone : zonesForColumn(seed, quartX, quartZ)) {
-            if (zone.contains(blockX, sampleY, blockZ)) {
-                return true;
+        int cellX = Math.floorDiv(quartX << 2, CELL);
+        int cellZ = Math.floorDiv(quartZ << 2, CELL);
+        for (int offsetX = -1; offsetX <= 1; offsetX++) {
+            for (int offsetZ = -1; offsetZ <= 1; offsetZ++) {
+                Zone zone = zoneForCellCached(seed, cellX + offsetX, cellZ + offsetZ);
+                if (zone != null && zone.intersectsQuart(quartX, quartY, quartZ)) {
+                    return true;
+                }
             }
         }
         return false;
@@ -165,10 +184,11 @@ public final class CrystalCaveZoneField {
     }
 
     /**
-     * W35：从 {@code origin} 起找水平距离最近的 zone，只用于探测器“仅高魔力值区域”开关。
+     * 从 {@code origin} 起找水平距离最近的 zone。
      *
-     * <p>不改变 {@code /locate} 的行为（它仍然查找任何富集区）；这里按 zone 的几何中心与半径
-     * 估算到 zone 边缘的距离，返回 zone 中心作为指向点。找不到返回 {@code null}。</p>
+     * <p>W36 起探测器默认 / 仅高魔力、以及 {@code /locate biome crystal_rich_cave} 共用本入口；
+     * 不再走原版 {@code findClosestBiome3d} 的 32/64 粗采样。按 zone 的几何中心与半径估算
+     * 到 zone 边缘的距离，返回 zone 中心作为指向点。找不到返回 {@code null}。</p>
      */
     public static BlockPos findNearest(BlockPos origin, int maxRadius, boolean highOnly) {
         if (!WorldGenManaGate.isInstalled()) {
@@ -203,28 +223,6 @@ public final class CrystalCaveZoneField {
             }
         }
         return best == null ? null : new BlockPos(best.centerX(), best.centerY(), best.centerZ());
-    }
-
-    private static List<Zone> zonesForColumn(long seed, int quartX, int quartZ) {
-        ColumnCache cache = COLUMN_CACHE.get();
-        if (cache.matches(seed, quartX, quartZ)) {
-            return cache.zones;
-        }
-        int blockX = quartX << 2;
-        int blockZ = quartZ << 2;
-        int cellX = Math.floorDiv(blockX, CELL);
-        int cellZ = Math.floorDiv(blockZ, CELL);
-        List<Zone> zones = new ArrayList<>(4);
-        for (int offsetX = -1; offsetX <= 1; offsetX++) {
-            for (int offsetZ = -1; offsetZ <= 1; offsetZ++) {
-                Zone zone = zoneForCellCached(seed, cellX + offsetX, cellZ + offsetZ);
-                if (zone != null && zone.containsXZ(blockX, blockZ)) {
-                    zones.add(zone);
-                }
-            }
-        }
-        cache.set(seed, quartX, quartZ, List.copyOf(zones));
-        return cache.zones;
     }
 
     /** 计算一个 cell 的 zone；不存在返回 null。 */
@@ -328,27 +326,6 @@ public final class CrystalCaveZoneField {
         z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
         z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
         return z ^ (z >>> 31);
-    }
-
-    private static final class ColumnCache {
-        private long seed;
-        private int quartX;
-        private int quartZ;
-        private List<Zone> zones = List.of();
-        private boolean valid;
-
-        boolean matches(long seed, int quartX, int quartZ) {
-            return this.valid && this.seed == seed
-                    && this.quartX == quartX && this.quartZ == quartZ;
-        }
-
-        void set(long seed, int quartX, int quartZ, List<Zone> zones) {
-            this.seed = seed;
-            this.quartX = quartX;
-            this.quartZ = quartZ;
-            this.zones = zones;
-            this.valid = true;
-        }
     }
 
     private static final class CellCache {

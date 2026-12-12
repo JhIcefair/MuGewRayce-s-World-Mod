@@ -36,6 +36,9 @@ public final class ModDataPaths {
     /** 玩家魔法熟练度文件名（W25，接口约定 §5-4）。 */
     public static final String PROFICIENCY_FILE_NAME = "proficiency.json";
 
+    /** 魔力值探测器状态文件名（W36，跟随存档）。 */
+    public static final String MANA_DETECTOR_FILE_NAME = "mana_detector.json";
+
     /** 旧角色文件名（世界根，迁移源）。 */
     public static final String LEGACY_ROLES_FILE_NAME = "mugewrayce_roles.json";
 
@@ -103,6 +106,16 @@ public final class ModDataPaths {
     /** {@code <data>/mugewrayce-mod/proficiency.json}。 */
     public static Path proficiencyFile(Path dataRoot) {
         return dataDir(dataRoot).resolve(PROFICIENCY_FILE_NAME);
+    }
+
+    /** {@code <world>/data/mugewrayce-mod/mana_detector.json}（W36 探测器状态）。 */
+    public static Path manaDetectorFile(MinecraftServer server) {
+        return manaDetectorFile(server.getWorldPath(LevelResource.DATA));
+    }
+
+    /** {@code <data>/mugewrayce-mod/mana_detector.json}。 */
+    public static Path manaDetectorFile(Path dataRoot) {
+        return dataDir(dataRoot).resolve(MANA_DETECTOR_FILE_NAME);
     }
 
     /** 与目标文件同目录的原子写临时文件（{@code xxx.json.tmp}）。 */

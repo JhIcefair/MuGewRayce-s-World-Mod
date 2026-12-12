@@ -13,8 +13,8 @@ import org.lwjgl.glfw.GLFW;
  * 魔力值探测器设置界面（W25；主手探测器按 I 打开，无背景贴图）。
  *
  * <p>W35：三个开关，自上而下为 HUD 总开关（默认开）、“探测魔法水晶富集区”（默认关）、
- * “仅高魔力值区域”（默认关，放在前两个开关下面）。点按钮立即写入客户端 config 并刷新文案；
- * 开关状态用 {@code common.on / off}，不新增“开 / 关”两套键。</p>
+ * “仅高魔力值区域”（默认关，放在前两个开关下面）。点按钮立即发 C2S；服务端按当前存档保存
+ * 后回发状态，客户端以回写为准。开关状态用 {@code common.on / off}，不新增“开 / 关”两套键。</p>
  */
 public class ManaDetectorSettingsScreen extends Screen {
 

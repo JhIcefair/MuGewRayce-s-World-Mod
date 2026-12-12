@@ -23,6 +23,7 @@ import java.util.UUID;
  *   <li>点式快速 +1 / 蓄力 +2；单发线式 +1；点式 / 单发命中每次 +3，另 3% 再 +7；</li>
  *   <li>持续线式 +1，每维持满 5 秒 +3，不足 5 秒断开再 +1；命中每目标一次 +5，另 1% 再 +10；</li>
  *   <li>魔法阵 / 技能 / 起源魔法 +10，另 5% 再 +15；</li>
+ *   <li>以上每个模式各自一个池，规则相同也不合并；</li>
  *   <li>icefair 不累计（{@link ProficiencyStore#add} 直接跳过），快照显示 ∞。</li>
  * </ul>
  *
@@ -96,7 +97,7 @@ public final class ProficiencyService {
                 || pool == null || isInfinity(player)) {
             return;
         }
-        if (pool == ProficiencyPool.SUSTAINED) {
+        if (pool == ProficiencyPool.LINE_SUSTAINED) {
             if (markSustainedHit(player, castId, target)) {
                 int amount = 5;
                 if (player.getRandom().nextFloat() < 0.01F) {
@@ -127,7 +128,7 @@ public final class ProficiencyService {
         }
     }
 
-    /** 三个池的累计值快照（顺序同 {@link ProficiencyPool#values()}）。 */
+    /** 五个池的累计值快照（顺序同 {@link ProficiencyPool#values()}）。 */
     public static int[] snapshot(ServerPlayer player) {
         return player == null ? new int[ProficiencyPool.values().length]
                 : ProficiencyStore.snapshot(player.getUUID());

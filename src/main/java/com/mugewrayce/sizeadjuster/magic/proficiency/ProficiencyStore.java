@@ -20,8 +20,10 @@ import java.util.UUID;
  * <p>写入 {@code <world>/data/mugewrayce-mod/proficiency.json}，结构：</p>
  *
  * <pre>
- * { "<uuid>": { "pointLine": 0, "sustained": 0, "formationSkill": 0 } }
+ * { "<uuid>": { "point": 0, "lineSingle": 0, "lineSustained": 0, "formation": 0, "skill": 0 } }
  * </pre>
+ *
+ * <p>W36 起按五种使用模式各存一份；旧三池字段不再读取，旧值不会迁移。</p>
  *
  * <p>服务器启动（{@code SERVER_STARTED}）载入，停止（{@code SERVER_STOPPING}）写一次；
  * 运行期只标脏，由 {@link #tick(MinecraftServer)} 每 100 tick（5 秒）批量落盘，
@@ -131,7 +133,7 @@ public final class ProficiencyStore {
         }
     }
 
-    /** 三个池的快照（点式 / 持续 / 魔法阵·技能，顺序同 {@link ProficiencyPool#values()}）。 */
+    /** 五个池的快照（顺序同 {@link ProficiencyPool#values()}）。 */
     public static int[] snapshot(UUID uuid) {
         int[] values = new int[ProficiencyPool.values().length];
         if (uuid == null) {
@@ -180,45 +182,57 @@ public final class ProficiencyStore {
 
     /** 存档行（Gson 直接读写字段）。 */
     private static final class Row {
-        private int pointLine;
-        private int sustained;
-        private int formationSkill;
+        private int point;
+        private int lineSingle;
+        private int lineSustained;
+        private int formation;
+        private int skill;
 
         private int get(ProficiencyPool pool) {
             return switch (pool) {
-                case POINT_LINE -> this.pointLine;
-                case SUSTAINED -> this.sustained;
-                case FORMATION_SKILL -> this.formationSkill;
+                case POINT -> this.point;
+                case LINE_SINGLE -> this.lineSingle;
+                case LINE_SUSTAINED -> this.lineSustained;
+                case FORMATION -> this.formation;
+                case SKILL -> this.skill;
             };
         }
 
         private void set(ProficiencyPool pool, int value) {
             switch (pool) {
-                case POINT_LINE -> this.pointLine = value;
-                case SUSTAINED -> this.sustained = value;
-                case FORMATION_SKILL -> this.formationSkill = value;
+                case POINT -> this.point = value;
+                case LINE_SINGLE -> this.lineSingle = value;
+                case LINE_SUSTAINED -> this.lineSustained = value;
+                case FORMATION -> this.formation = value;
+                case SKILL -> this.skill = value;
             }
         }
 
         private void writeTo(int[] values) {
-            values[ProficiencyPool.POINT_LINE.ordinal()] = this.pointLine;
-            values[ProficiencyPool.SUSTAINED.ordinal()] = this.sustained;
-            values[ProficiencyPool.FORMATION_SKILL.ordinal()] = this.formationSkill;
+            values[ProficiencyPool.POINT.ordinal()] = this.point;
+            values[ProficiencyPool.LINE_SINGLE.ordinal()] = this.lineSingle;
+            values[ProficiencyPool.LINE_SUSTAINED.ordinal()] = this.lineSustained;
+            values[ProficiencyPool.FORMATION.ordinal()] = this.formation;
+            values[ProficiencyPool.SKILL.ordinal()] = this.skill;
         }
 
         private Row sanitized() {
             Row row = new Row();
-            row.pointLine = Math.max(0, this.pointLine);
-            row.sustained = Math.max(0, this.sustained);
-            row.formationSkill = Math.max(0, this.formationSkill);
+            row.point = Math.max(0, this.point);
+            row.lineSingle = Math.max(0, this.lineSingle);
+            row.lineSustained = Math.max(0, this.lineSustained);
+            row.formation = Math.max(0, this.formation);
+            row.skill = Math.max(0, this.skill);
             return row;
         }
 
         private Row copy() {
             Row row = new Row();
-            row.pointLine = this.pointLine;
-            row.sustained = this.sustained;
-            row.formationSkill = this.formationSkill;
+            row.point = this.point;
+            row.lineSingle = this.lineSingle;
+            row.lineSustained = this.lineSustained;
+            row.formation = this.formation;
+            row.skill = this.skill;
             return row;
         }
     }

@@ -22,6 +22,8 @@ import com.mugewrayce.sizeadjuster.payload.ManaDetectorRequestPayload;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorResultPayload;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorZoneRequestPayload;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorZoneResultPayload;
+import com.mugewrayce.sizeadjuster.payload.ManaDetectorSettingsPayload;
+import com.mugewrayce.sizeadjuster.payload.ManaDetectorSettingsUpdatePayload;
 import com.mugewrayce.sizeadjuster.payload.ProficiencySnapshotPayload;
 import com.mugewrayce.sizeadjuster.payload.RoleActionPayload;
 import com.mugewrayce.sizeadjuster.payload.RoleStatusPayload;
@@ -39,6 +41,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -75,6 +78,8 @@ public class SizeAdjusterMod implements ModInitializer {
         ManaDetectorZoneRequestPayload.register();
         ManaDetectorZoneResultPayload.register();
         ProficiencySnapshotPayload.register();
+        ManaDetectorSettingsPayload.register();
+        ManaDetectorSettingsUpdatePayload.register();
         RoleActionPayload.register();
         RoleStatusPayload.register();
         // W15：考试 HUD 包（S2C）+ 考试总控（tick / 死亡 / 破坏 / 停服保存）
@@ -143,19 +148,28 @@ public class SizeAdjusterMod implements ModInitializer {
         // 玩家断开连接：清理按 UUID 记录的瞬态状态（充能球/阵法/法阵/施法模式，W01 4.4）
         PlayerStateCleanup.register();
 
+        // W36：进服时把该玩家在当前存档里的探测器状态同步到客户端
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+                ManaDetectorSettingsPayload.sync(handler.getPlayer()));
+
         // 角色持久化：服务器启动（进入/重进世界）载入，停止时再写入，保证退出重进仍保留
         ServerLifecycleEvents.SERVER_STARTED.register(RoleStore::load);
         // W25：玩家魔法熟练度（世界存档级玩家数据，每 5 秒批量写盘）
         ServerLifecycleEvents.SERVER_STARTED.register(
                 com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyStore::load);
+        // W36：魔力值探测器状态跟随存档
+        ServerLifecycleEvents.SERVER_STARTED.register(
+                com.mugewrayce.sizeadjuster.magic.mana.ManaDetectorSettingsStore::load);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             RoleStore.save(server);
             com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyStore.save(server);
+            com.mugewrayce.sizeadjuster.magic.mana.ManaDetectorSettingsStore.save(server);
             FlashLightTracker.clearAll(server);
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             com.mugewrayce.sizeadjuster.magic.exam.ExamManager.reset();
             com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyStore.clearAll();
+            com.mugewrayce.sizeadjuster.magic.mana.ManaDetectorSettingsStore.clearAll();
             ManaLock.clearAll();
             ManaTicker.reset();
             TimePauseZone.clearAll();
@@ -175,6 +189,8 @@ public class SizeAdjusterMod implements ModInitializer {
             FlashLightTracker.tick(server);
             // W25：熟练度标脏后每 5 秒落盘一次
             com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyStore.tick(server);
+            // W36：探测器状态同样每 5 秒批量落盘
+            com.mugewrayce.sizeadjuster.magic.mana.ManaDetectorSettingsStore.tick(server);
         });
 
         LOGGER.info("mugewrayce mod initialized.");

@@ -19,8 +19,9 @@ import java.util.List;
 /**
  * 魔法书两技能的实际结算（W14b）。
  *
- * <p>只由 {@code magic_book_cast} 包在服务端调用；重新校验技能/范围/主手后，
- * 先 {@link ManaService#tryConsume} 再执行。失败无副作用。</p>
+ * <p>只由 {@code magic_book_cast} 包在服务端调用；重新校验技能/范围/主手后执行。
+ * 空间传送先 {@link ManaService#tryConsume} 再执行；时间暂停由
+ * {@link TimePauseZone#start} 从受影响区块扣启动魔力。失败无副作用。</p>
  */
 public final class BookCaster {
 
@@ -50,21 +51,18 @@ public final class BookCaster {
         if (!TimePauseZone.TIME_PAUSE_ENABLED) {
             return false;
         }
-        int chunks = MagicNumbers.chunkCount(data.range());
-        int cost = ProficiencyService.adjustCost(player, ProficiencyPool.FORMATION_SKILL,
-                MagicNumbers.timePauseStartCost(chunks));
-        if (!pay(player, cost)) {
+        boolean started = TimePauseZone.start(player.level(), player, data.range(), data.excluded());
+        if (!started) {
+            player.sendSystemMessage(
+                    Component.translatable("message.mugewrayce-mod.mana_insufficient"), true);
             return false;
         }
-        boolean started = TimePauseZone.start(player.level(), player, data.range(), data.excluded());
-        if (started) {
-            // W19：起手音（翻开书页）+ 生效音，避免只有结算音
-            SoundFx.at(player, SoundEvents.ENCHANTMENT_TABLE_USE, 0.6F, 1.0F);
-            SoundFx.at(player, SoundEvents.CONDUIT_DEACTIVATE, 1.0F, 0.8F);
-            // W25：起源魔法按“技能”计入魔法阵 / 技能池（成功启动才加）
-            ProficiencyService.onCast(player, ProficiencyPool.FORMATION_SKILL);
-        }
-        return started;
+        // W19：起手音（翻开书页）+ 生效音，避免只有结算音
+        SoundFx.at(player, SoundEvents.ENCHANTMENT_TABLE_USE, 0.6F, 1.0F);
+        SoundFx.at(player, SoundEvents.CONDUIT_DEACTIVATE, 1.0F, 0.8F);
+        // W25：起源魔法按“技能”计入技能池（成功启动才加）
+        ProficiencyService.onCast(player, ProficiencyPool.SKILL);
+        return true;
     }
 
     private static boolean castTeleport(ServerPlayer player, MagicBookData data) {
@@ -74,15 +72,15 @@ public final class BookCaster {
         double targetY = data.targetY();
         double targetZ = data.targetZ() + 0.5D;
         double distance = player.position().distanceTo(new Vec3(targetX, targetY, targetZ));
-        int cost = ProficiencyService.adjustCost(player, ProficiencyPool.FORMATION_SKILL,
+        int cost = ProficiencyService.adjustCost(player, ProficiencyPool.SKILL,
                 MagicNumbers.teleportCost(chunks, distance));
         if (!pay(player, cost)) {
             return false;
         }
         teleportEntities(level, player, data.range(), targetX, targetY, targetZ);
         SoundFx.at(player, SoundEvents.ENDERMAN_TELEPORT, 1.0F, 1.0F);
-        // W25：起源魔法按“技能”计入魔法阵 / 技能池（成功传送才加）
-        ProficiencyService.onCast(player, ProficiencyPool.FORMATION_SKILL);
+        // W25：起源魔法按“技能”计入技能池（成功传送才加）
+        ProficiencyService.onCast(player, ProficiencyPool.SKILL);
         return true;
     }
 

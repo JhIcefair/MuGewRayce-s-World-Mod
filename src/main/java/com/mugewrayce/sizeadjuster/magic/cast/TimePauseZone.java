@@ -1,6 +1,10 @@
 package com.mugewrayce.sizeadjuster.magic.cast;
 
-import com.mugewrayce.sizeadjuster.magic.mana.ManaService;
+import com.mugewrayce.sizeadjuster.magic.MagicNumbers;
+import com.mugewrayce.sizeadjuster.magic.mana.CrystalSupply;
+import com.mugewrayce.sizeadjuster.magic.mana.ManaPosition;
+import com.mugewrayce.sizeadjuster.magic.mana.ManaStorage;
+import com.mugewrayce.sizeadjuster.magic.mana.ManaTicker;
 import com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyPool;
 import com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyService;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -36,7 +40,8 @@ import java.util.UUID;
  * 区域内的实体 tick（含 TNT / 落沙 / 矿车，经 {@code TickRateManager#isEntityFrozen}）、
  * 方块实体、随机刻与降水、方块 / 流体计划刻（延后而非丢弃）、方块事件（活塞 / 音符盒）、
  * 雷暴与自然生成都停；使用者本人永远不冻结，移动超过 0.5 格立即结束；
- * 每 20 tick 扣 1 点魔力，扣不起立即结束并提示。</p>
+ * 启动按受影响区块每块 5 点、之后每块每秒 1 点；某区块不足时摊到其他受影响区块，
+ * 仍不足则用开启自动供能的魔法水晶兜底，再不够立即结束并提示。</p>
  *
  * <p><b>昼夜（世界时钟）不冻结</b>：26.1 的 {@code WorldClock} 是维度级全局值
  * （{@code ServerClockManager} 全服一份），不能按区块冻结；因此本魔法只让“区域 tick 静止”，
@@ -76,22 +81,42 @@ public final class TimePauseZone {
     private TimePauseZone() {
     }
 
-    /** 启动区域；调用方已扣除 5×区块 的启动耗魔。 */
+    /** 启动区域；从受影响的区块扣 5×区块 的启动耗魔。 */
     public static boolean start(ServerLevel level, ServerPlayer owner, int range, List<String> excluded) {
         if (!TIME_PAUSE_ENABLED) {
             return false;
         }
         int side = Math.max(1, Math.min(7, range));
-        int startX = owner.chunkPosition().x() - (side - 1) / 2;
-        int startZ = owner.chunkPosition().z() - (side - 1) / 2;
+        List<ChunkPos> chunks = chunksFor(owner, side);
+        int total = ProficiencyService.adjustCost(owner, ProficiencyPool.SKILL,
+                MagicNumbers.timePauseStartCost(chunks.size()));
+        if (!charge(level, owner, chunks, total, MagicNumbers.MANA_TIME_PAUSE_PER_CHUNK)) {
+            return false;
+        }
         end(owner.getUUID());
         Zone zone = new Zone(owner.getUUID(),
-                startX, startZ, startX + side - 1, startZ + side - 1,
-                owner.position());
+                owner.chunkPosition().x() - (side - 1) / 2,
+                owner.chunkPosition().z() - (side - 1) / 2,
+                owner.chunkPosition().x() - (side - 1) / 2 + side - 1,
+                owner.chunkPosition().z() - (side - 1) / 2 + side - 1,
+                owner.position(), chunks);
         applyExcluded(zone, excluded);
         ZONES.computeIfAbsent(level.dimension(), key -> new ArrayList<>()).add(zone);
         rebuildFrozenChunks();
         return true;
+    }
+
+    /** 受影响区块：以使用者所在区块为中心、边长为 {@code side} 的方形。 */
+    private static List<ChunkPos> chunksFor(ServerPlayer owner, int side) {
+        int startX = owner.chunkPosition().x() - (side - 1) / 2;
+        int startZ = owner.chunkPosition().z() - (side - 1) / 2;
+        List<ChunkPos> chunks = new ArrayList<>(side * side);
+        for (int x = startX; x < startX + side; x++) {
+            for (int z = startZ; z < startZ + side; z++) {
+                chunks.add(new ChunkPos(x, z));
+            }
+        }
+        return chunks;
     }
 
     /** 服务器每 tick：检查使用者、位移、每秒魔力。 */
@@ -127,10 +152,10 @@ public final class TimePauseZone {
                 }
                 zone.ticks++;
                 if (zone.ticks % 20 == 0) {
-                    int cost = ProficiencyService.adjustCost(owner, ProficiencyPool.FORMATION_SKILL,
-                            com.mugewrayce.sizeadjuster.magic.MagicNumbers.MANA_TIME_PAUSE_PER_SECOND);
-                    ManaService.Result result = ManaService.tryConsume(owner, cost, true);
-                    if (result == ManaService.Result.INSUFFICIENT) {
+                    int total = ProficiencyService.adjustCost(owner, ProficiencyPool.SKILL,
+                            MagicNumbers.MANA_TIME_PAUSE_PER_SECOND * zone.chunks.size());
+                    if (!charge(level, owner, zone.chunks, total,
+                            MagicNumbers.MANA_TIME_PAUSE_PER_SECOND)) {
                         owner.sendSystemMessage(Component.translatable(
                                 "message.mugewrayce-mod.mana_insufficient"), true);
                         iterator.remove();
@@ -265,10 +290,8 @@ public final class TimePauseZone {
         for (Map.Entry<ResourceKey<Level>, List<Zone>> entry : ZONES.entrySet()) {
             LongOpenHashSet set = new LongOpenHashSet();
             for (Zone zone : entry.getValue()) {
-                for (int x = zone.minChunkX; x <= zone.maxChunkX; x++) {
-                    for (int z = zone.minChunkZ; z <= zone.maxChunkZ; z++) {
-                        set.add(ChunkPos.pack(x, z));
-                    }
+                for (ChunkPos chunk : zone.chunks) {
+                    set.add(chunk.pack());
                 }
             }
             if (!set.isEmpty()) {
@@ -329,8 +352,88 @@ public final class TimePauseZone {
         return isFrozen(level, pos) ? level : null;
     }
 
-    private static boolean isExcluded(Zone zone, Entity entity) {
-        if (zone.excludedEntities.contains(entity.getUUID())) {
+    /**
+     * W36：从受影响区块按每区块上限扣一笔总额。
+     *
+     * <p>先按 {@code chunks} 顺序尽量扣（每区块最多 {@code perChunkCap}），不足的差额由
+     * 自动供能水晶支付；两者都不够时返回 false，且已经预检过，不会产生半扣状态。</p>
+     */
+    private static boolean charge(ServerLevel level, ServerPlayer owner, List<ChunkPos> chunks,
+                                  int total, int perChunkCap) {
+        if (total <= 0 || CrystalSupply.hasEternal(owner)) {
+            return true;
+        }
+        int[] paid = new int[chunks.size()];
+        int remaining = total;
+        // 第一轮：每个受影响区块先承担自己的份额（启动 5 / 维持 1）。
+        for (int i = 0; i < chunks.size() && remaining > 0; i++) {
+            int available = ManaStorage.get(level, chunks.get(i));
+            int pay = Math.min(remaining, Math.min(perChunkCap, available));
+            if (pay > 0) {
+                paid[i] = pay;
+                remaining -= pay;
+            }
+        }
+        // 第二轮：某个区块不足时，把剩余额度摊到其他还有魔力的受影响区块。
+        for (int i = 0; i < chunks.size() && remaining > 0; i++) {
+            int available = ManaStorage.get(level, chunks.get(i)) - paid[i];
+            if (available <= 0) {
+                continue;
+            }
+            int pay = Math.min(remaining, available);
+            paid[i] += pay;
+            remaining -= pay;
+        }
+        int deficit = remaining;
+        CrystalSupply.Supply crystal = null;
+        if (deficit > 0) {
+            crystal = CrystalSupply.findAuto(owner);
+            if (crystal == null || crystal.data().mana() < deficit) {
+                return false;
+            }
+        }
+        for (int i = 0; i < chunks.size(); i++) {
+            if (paid[i] > 0 && !ManaStorage.consume(level, chunks.get(i), paid[i])) {
+                refund(level, chunks, paid, i);
+                return false;
+            }
+        }
+        if (deficit > 0) {
+            boolean paidByCrystal = CrystalSupply.pay(owner, crystal, deficit,
+                    owner.chunkPosition(), ManaPosition.localX(owner.getX()),
+                    ManaPosition.localZ(owner.getZ()));
+            if (!paidByCrystal) {
+                refund(level, chunks, paid, chunks.size());
+                return false;
+            }
+        }
+        List<ChunkPos> consumed = new ArrayList<>();
+        List<Integer> amounts = new ArrayList<>();
+        for (int i = 0; i < chunks.size(); i++) {
+            if (paid[i] > 0) {
+                consumed.add(chunks.get(i));
+                amounts.add(paid[i]);
+            }
+        }
+        if (!consumed.isEmpty()) {
+            int[] values = new int[amounts.size()];
+            for (int i = 0; i < values.length; i++) {
+                values[i] = amounts.get(i);
+            }
+            ManaTicker.recordConsumption(level, chunks, consumed, values);
+        }
+        return true;
+    }
+
+    private static void refund(ServerLevel level, List<ChunkPos> chunks, int[] paid, int limit) {
+        for (int i = 0; i < limit; i++) {
+            if (paid[i] > 0) {
+                ManaStorage.addChunk(level, chunks.get(i), paid[i]);
+            }
+        }
+    }
+
+    private static boolean isExcluded(Zone zone, Entity entity) {        if (zone.excludedEntities.contains(entity.getUUID())) {
             return true;
         }
         if (zone.excludedTypes.isEmpty()) {
@@ -368,17 +471,20 @@ public final class TimePauseZone {
         private final int maxChunkX;
         private final int maxChunkZ;
         private final Vec3 anchor;
+        private final List<ChunkPos> chunks;
         private final Set<UUID> excludedEntities = new HashSet<>();
         private final Set<String> excludedTypes = new HashSet<>();
         private int ticks;
 
-        private Zone(UUID owner, int minChunkX, int minChunkZ, int maxChunkX, int maxChunkZ, Vec3 anchor) {
+        private Zone(UUID owner, int minChunkX, int minChunkZ, int maxChunkX, int maxChunkZ,
+                     Vec3 anchor, List<ChunkPos> chunks) {
             this.owner = owner;
             this.minChunkX = minChunkX;
             this.minChunkZ = minChunkZ;
             this.maxChunkX = maxChunkX;
             this.maxChunkZ = maxChunkZ;
             this.anchor = anchor;
+            this.chunks = List.copyOf(chunks);
         }
 
         private boolean contains(ChunkPos chunk) {

@@ -107,8 +107,8 @@ public final class StaffCaster {
                 ProficiencyService.beginSustained(serverPlayer);
                 SUSTAINED.put(player.getUUID(), new SustainedState(selection,
                         player.getLookAngle().normalize(), nextCastId(),
-                        ProficiencyService.flatBonus(serverPlayer, ProficiencyPool.SUSTAINED)));
-                ProficiencyService.add(serverPlayer, ProficiencyPool.SUSTAINED, 1);
+                        ProficiencyService.flatBonus(serverPlayer, ProficiencyPool.LINE_SUSTAINED)));
+                ProficiencyService.add(serverPlayer, ProficiencyPool.LINE_SUSTAINED, 1);
                 // W19：按下右键即发声（起手音），音效全部复用原版 SoundEvents
                 SoundFx.at(player, SoundEvents.BEACON_ACTIVATE, 0.5F, 1.2F);
             } else {
@@ -123,7 +123,7 @@ public final class StaffCaster {
             if (plan == null) {
                 return InteractionResult.SUCCESS;
             }
-            int cost = ProficiencyService.adjustCost(serverPlayer, ProficiencyPool.FORMATION_SKILL, plan.cost());
+            int cost = ProficiencyService.adjustCost(serverPlayer, ProficiencyPool.SKILL, plan.cost());
             if (!tryPay(serverPlayer, cost, false)) {
                 return InteractionResult.SUCCESS;
             }
@@ -132,7 +132,7 @@ public final class StaffCaster {
             SoundFx.at(player, SoundEvents.EVOKER_CAST_SPELL, 0.8F, 1.2F);
             plan.action().run();
             // W25：技能成功释放 +10（另 5% +15）
-            ProficiencyService.onCast(serverPlayer, ProficiencyPool.FORMATION_SKILL);
+            ProficiencyService.onCast(serverPlayer, ProficiencyPool.SKILL);
             return InteractionResult.SUCCESS;
         }
         if (selection.isCharging()) {
@@ -157,7 +157,7 @@ public final class StaffCaster {
         castOnce(serverLevel, serverPlayer, selection, castId);
         // W25：单发线式成功释放 +1（点式 / 魔法阵不经过这里）
         if (selection.mode() == CastMode.LINE && selection.sub() == CastSubMode.LINE_SINGLE) {
-            ProficiencyService.add(serverPlayer, ProficiencyPool.POINT_LINE, 1);
+            ProficiencyService.add(serverPlayer, ProficiencyPool.LINE_SINGLE, 1);
         }
         return InteractionResult.SUCCESS;
     }
@@ -240,7 +240,7 @@ public final class StaffCaster {
                 return;
             }
             // W25：点式快速释放 +1、蓄力满 10 tick +2（不是 +1+2）
-            ProficiencyService.add(player, ProficiencyPool.POINT_LINE, charged ? 2 : 1);
+            ProficiencyService.add(player, ProficiencyPool.POINT, charged ? 2 : 1);
             fireHoverOrb(level, player, selection, charge.orb, charged, charge.castId);
             return;
         }
@@ -263,7 +263,7 @@ public final class StaffCaster {
         orb.setPos(inFrontOfStaff(player));
         orb.setCharging(true);
         // W25：点式球命中计入点式 / 单发线式池
-        orb.setProficiency(ProficiencyPool.POINT_LINE, castId);
+        orb.setProficiency(ProficiencyPool.POINT, castId);
         level.addFreshEntity(orb);
         return orb;
     }
@@ -276,7 +276,7 @@ public final class StaffCaster {
             return;
         }
         SoundFx.at(player, SoundEvents.ILLUSIONER_CAST_SPELL, 0.7F, 1.2F);
-        int bonus = ProficiencyService.flatBonus(player, ProficiencyPool.POINT_LINE);
+        int bonus = ProficiencyService.flatBonus(player, ProficiencyPool.POINT);
         if (selection.type() == MagicType.HEAL) {
             orb.setHeal(MagicNumbers.pointHeal(selection.level()) + bonus,
                     MagicNumbers.regenTicks(selection.level()), MagicNumbers.regenAmplifier(selection.level()));
@@ -319,11 +319,11 @@ public final class StaffCaster {
                                   boolean charged, int castId) {
         int color = MagicPalette.colorFor(selection.type());
         SoundFx.at(player, SoundEvents.ILLUSIONER_CAST_SPELL, 0.7F, 1.2F);
-        int bonus = ProficiencyService.flatBonus(player, ProficiencyPool.POINT_LINE);
+        int bonus = ProficiencyService.flatBonus(player, ProficiencyPool.POINT);
         if (selection.type() == MagicType.HEAL) {
             spawnHealBolt(level, player, color, MagicBoltEntity.KIND_POINT,
                     MagicNumbers.pointHeal(selection.level()) + bonus, selection.level(),
-                    ProficiencyPool.POINT_LINE, castId);
+                    ProficiencyPool.POINT, castId);
             return;
         }
         float damage = MagicNumbers.pointDamage(selection.level());
@@ -331,7 +331,7 @@ public final class StaffCaster {
             damage = (float) Math.ceil(damage * 1.1F);
         }
         spawnDamageBolt(level, player, color, MagicBoltEntity.KIND_POINT, damage + bonus, false,
-                charged, ProficiencyPool.POINT_LINE, castId);
+                charged, ProficiencyPool.POINT, castId);
     }
 
     public static void clearPlayer(UUID playerId) {
@@ -348,27 +348,28 @@ public final class StaffCaster {
 
     private static void castOnce(ServerLevel level, ServerPlayer player, Selection selection, int castId) {
         int color = MagicPalette.colorFor(selection.type());
-        int bonus = ProficiencyService.flatBonus(player, ProficiencyPool.POINT_LINE);
+        int pointBonus = ProficiencyService.flatBonus(player, ProficiencyPool.POINT);
+        int lineSingleBonus = ProficiencyService.flatBonus(player, ProficiencyPool.LINE_SINGLE);
         if (selection.mode() != CastMode.FORMATION) {
             SoundFx.at(player, SoundEvents.ILLUSIONER_CAST_SPELL, 0.7F, 1.2F);
         }
         if (selection.mode() == CastMode.POINT) {
             if (selection.type() == MagicType.HEAL) {
                 spawnHealBolt(level, player, color, MagicBoltEntity.KIND_POINT,
-                        MagicNumbers.pointHeal(selection.level()) + bonus, selection.level(),
-                        ProficiencyPool.POINT_LINE, castId);
+                        MagicNumbers.pointHeal(selection.level()) + pointBonus, selection.level(),
+                        ProficiencyPool.POINT, castId);
             } else {
                 spawnDamageBolt(level, player, color, MagicBoltEntity.KIND_POINT,
-                        MagicNumbers.pointDamage(selection.level()) + bonus, false, false,
-                        ProficiencyPool.POINT_LINE, castId);
+                        MagicNumbers.pointDamage(selection.level()) + pointBonus, false, false,
+                        ProficiencyPool.POINT, castId);
             }
             return;
         }
         if (selection.mode() == CastMode.LINE && selection.sub() == CastSubMode.LINE_SINGLE) {
             if (selection.type() == MagicType.HEAL) {
                 spawnHealBolt(level, player, color, MagicBoltEntity.KIND_LINE,
-                        MagicNumbers.lineSingleHeal(selection.level()) + bonus, selection.level(),
-                        ProficiencyPool.POINT_LINE, castId);
+                        MagicNumbers.lineSingleHeal(selection.level()) + lineSingleBonus, selection.level(),
+                        ProficiencyPool.LINE_SINGLE, castId);
             } else {
                 Vec3 look = player.getLookAngle().normalize();
                 Vec3 eye = player.getEyePosition().subtract(0.0, 0.1, 0.0);
@@ -377,9 +378,9 @@ public final class StaffCaster {
                     bolt.setPos(eye.add(look.scale(0.5D * i)));
                     bolt.setColor(color);
                     bolt.setKind(MagicBoltEntity.KIND_LINE);
-                    bolt.setDamage(MagicNumbers.lineSingleOrbDamage(selection.level()) + bonus);
+                    bolt.setDamage(MagicNumbers.lineSingleOrbDamage(selection.level()) + lineSingleBonus);
                     bolt.setBypassInvulnerability(true);
-                    bolt.setProficiency(ProficiencyPool.POINT_LINE, castId);
+                    bolt.setProficiency(ProficiencyPool.LINE_SINGLE, castId);
                     bolt.shoot(look.x, look.y, look.z, 4.5F, 0.0F);
                     level.addFreshEntity(bolt);
                 }
@@ -482,7 +483,7 @@ public final class StaffCaster {
             bolt.setKind(MagicBoltEntity.KIND_LINE);
             bolt.setHeal(MagicNumbers.sustainedHeal(selection.level()) + state.proficiencyBonus,
                     MagicNumbers.regenTicks(selection.level()), MagicNumbers.regenAmplifier(selection.level()));
-            bolt.setProficiency(ProficiencyPool.SUSTAINED, state.castId);
+            bolt.setProficiency(ProficiencyPool.LINE_SUSTAINED, state.castId);
             bolt.shoot(state.direction.x, state.direction.y, state.direction.z, 4.5F, 0.0F);
             level.addFreshEntity(bolt);
         } else {
@@ -493,7 +494,7 @@ public final class StaffCaster {
             bolt.setDamage(MagicNumbers.sustainedDamage(selection.level()) + state.proficiencyBonus);
             bolt.setPierce(true);
             bolt.setBypassInvulnerability(true);
-            bolt.setProficiency(ProficiencyPool.SUSTAINED, state.castId);
+            bolt.setProficiency(ProficiencyPool.LINE_SUSTAINED, state.castId);
             bolt.shoot(state.direction.x, state.direction.y, state.direction.z, 4.5F, 0.0F);
             level.addFreshEntity(bolt);
         }
@@ -501,7 +502,7 @@ public final class StaffCaster {
         state.ticks++;
         // W25：每维持满 5 秒（100 tick）+3
         if (state.ticks % 100 == 0) {
-            ProficiencyService.add(player, ProficiencyPool.SUSTAINED, 3);
+            ProficiencyService.add(player, ProficiencyPool.LINE_SUSTAINED, 3);
         }
         if (state.ticks % SECOND_TICKS == 0
                 && !tryPay(player, adjustCost(player, selection, selection.perSecondCost()), true)) {
@@ -543,7 +544,7 @@ public final class StaffCaster {
      */
     private static void endSustained(ServerPlayer player, SustainedState state) {
         if (state != null && state.ticks < 100) {
-            ProficiencyService.add(player, ProficiencyPool.SUSTAINED, 1);
+            ProficiencyService.add(player, ProficiencyPool.LINE_SUSTAINED, 1);
         }
     }
 
@@ -563,7 +564,7 @@ public final class StaffCaster {
     private static MagicFormationEntity spawnFormation(ServerLevel level, ServerPlayer player,
                                                        Selection selection, boolean defense) {
         // W25：玩家阵法按魔法阵 / 技能池的档位平加（按原结算单位直接加）
-        float bonus = ProficiencyService.flatBonus(player, ProficiencyPool.FORMATION_SKILL);
+        float bonus = ProficiencyService.flatBonus(player, ProficiencyPool.FORMATION);
         if (defense) {
             MagicFormationEntity formation = new MagicFormationEntity(level, player,
                     EquipoiseFormationEntity.TYPE_MAGIC_DEFENSE, selection.level(), -1.0F, bonus);
@@ -576,7 +577,7 @@ public final class StaffCaster {
             DEFENSES.put(player.getUUID(), formation);
             EquipoiseFormationEntity.activateDefense(player.getUUID(), formation);
             // W25：防御阵也只按“成功释放”加一次 +10（按住期间不重复）
-            ProficiencyService.onCast(player, ProficiencyPool.FORMATION_SKILL);
+            ProficiencyService.onCast(player, ProficiencyPool.FORMATION);
             return formation;
         }
         int type = switch (selection.sub()) {
@@ -601,7 +602,7 @@ public final class StaffCaster {
         formation.startPersist();
         level.addFreshEntity(formation);
         // W25：魔法阵成功生成 +10（另 5% +15）
-        ProficiencyService.onCast(player, ProficiencyPool.FORMATION_SKILL);
+        ProficiencyService.onCast(player, ProficiencyPool.FORMATION);
         // W19：阵法生成音（伤害阵 / 治愈阵各一条；防御阵在按住分支里已发声）
         if (type == EquipoiseFormationEntity.TYPE_MAGIC_GROUP_ATTACK) {
             SoundFx.at(player, SoundEvents.EVOKER_CAST_SPELL, 0.8F, 0.9F);
@@ -688,16 +689,21 @@ public final class StaffCaster {
             return mode == CastMode.SKILL;
         }
 
-        /** W25：该选择对应的熟练度池（点式 + 单发同池；持续单独；阵法 / 技能同池）。 */
+        /** W25：该选择对应的熟练度池（W36：五种模式各一个池）。 */
         public ProficiencyPool pool() {
             if (isSustained()) {
-                return ProficiencyPool.SUSTAINED;
+                return ProficiencyPool.LINE_SUSTAINED;
             }
-            if (mode == CastMode.POINT
-                    || (mode == CastMode.LINE && sub == CastSubMode.LINE_SINGLE)) {
-                return ProficiencyPool.POINT_LINE;
+            if (mode == CastMode.POINT) {
+                return ProficiencyPool.POINT;
             }
-            return ProficiencyPool.FORMATION_SKILL;
+            if (mode == CastMode.LINE && sub == CastSubMode.LINE_SINGLE) {
+                return ProficiencyPool.LINE_SINGLE;
+            }
+            if (mode == CastMode.FORMATION) {
+                return ProficiencyPool.FORMATION;
+            }
+            return ProficiencyPool.SKILL;
         }
 
         public int startCost() {

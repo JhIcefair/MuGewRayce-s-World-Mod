@@ -33,6 +33,7 @@ import com.mugewrayce.sizeadjuster.item.ModItems;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorResultPayload;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorZoneRequestPayload;
 import com.mugewrayce.sizeadjuster.payload.ManaDetectorZoneResultPayload;
+import com.mugewrayce.sizeadjuster.payload.ManaDetectorSettingsPayload;
 import com.mugewrayce.sizeadjuster.payload.ProficiencySnapshotPayload;
 import com.mugewrayce.sizeadjuster.payload.RoleStatusPayload;
 import com.mugewrayce.sizeadjuster.payload.SizeStatusPayload;
@@ -215,6 +216,7 @@ public class MuGewRayceModClient implements ClientModInitializer {
             RoleSwitchScreen.resetClientState();
             EquipoiseStaffScreen.resetClientState();
             ManaDetectorHud.reset();
+            ManaDetectorSettings.reset();
             com.mugewrayce.sizeadjuster.client.ExamHudRenderer.reset();
         });
 
@@ -258,6 +260,12 @@ public class MuGewRayceModClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(ProficiencySnapshotPayload.TYPE, (payload, context) ->
                 context.client().execute(() ->
                         Minecraft.getInstance().setScreen(new ProficiencyScreen(payload))));
+
+        // W36：探测器三项状态由当前存档同步；设置界面改动也以服务端回写为准
+        ClientPlayNetworking.registerGlobalReceiver(ManaDetectorSettingsPayload.TYPE, (payload, context) ->
+                context.client().execute(() ->
+                        ManaDetectorSettings.apply(
+                                payload.hud(), payload.zone(), payload.highOnly())));
 
         // 魔力值探测器 HUD（W24）：主手 / 副手手持时在物品栏上方显示 5×5，每秒即时刷新
         ManaDetectorHud.register();
