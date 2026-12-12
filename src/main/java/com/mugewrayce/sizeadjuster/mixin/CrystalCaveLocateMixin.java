@@ -6,11 +6,13 @@ import com.mugewrayce.sizeadjuster.worldgen.CrystalCaveBiomeHolder;
 import com.mugewrayce.sizeadjuster.worldgen.CrystalCaveZoneField;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.Climate;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -42,6 +44,14 @@ public abstract class CrystalCaveLocateMixin {
         }
         if (!(level instanceof ServerLevel serverLevel)
                 || !serverLevel.dimension().equals(Level.OVERWORLD)) {
+            return;
+        }
+        // 只接管“精确 crystal_rich_cave”查询；如果 predicate 连繁茂洞穴也接受，
+        // 说明这是 /locate biome #is_cave 之类的宽标签，不能把最近的富集区当成最近的洞穴。
+        Holder<Biome> lush = serverLevel.registryAccess()
+                .lookupOrThrow(Registries.BIOME)
+                .getOrThrow(Biomes.LUSH_CAVES);
+        if (predicate.test(lush)) {
             return;
         }
         BlockPos found;
