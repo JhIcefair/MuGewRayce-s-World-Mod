@@ -13,7 +13,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.levelgen.RandomState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -36,7 +36,7 @@ public abstract class CrystalCaveLocateMixin {
     private void w36$exactCrystalZone(BlockPos origin, int radius,
                                       int horizontalStep, int verticalStep,
                                       Predicate<Holder<Biome>> predicate,
-                                      Climate.Sampler sampler, LevelReader level,
+                                      RandomState randomState, LevelReader level,
                                       CallbackInfoReturnable<Pair<BlockPos, Holder<Biome>>> cir) {
         Holder<Biome> crystal = CrystalCaveBiomeHolder.get();
         if (crystal == null || predicate == null || !predicate.test(crystal)) {

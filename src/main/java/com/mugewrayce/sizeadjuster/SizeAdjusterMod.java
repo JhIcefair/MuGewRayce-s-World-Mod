@@ -54,7 +54,7 @@ public class SizeAdjusterMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        LOGGER.info("mugewrayce mod initializing for Minecraft 26.1...");
+        LOGGER.info("mugewrayce mod initializing for Minecraft 26.4...");
 
         ModRegistry.register();
         MagicParticles.register();

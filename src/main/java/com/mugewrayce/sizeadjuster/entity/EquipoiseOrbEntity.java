@@ -209,7 +209,7 @@ public class EquipoiseOrbEntity extends AbstractStraightProjectile {
             Entity target = hitResult.getEntity();
             // 线式要求“每 tick 10 点”/“单发合计 65 点”，需绕过受击无敌帧，否则后续点会被吞掉
             if (this.bypassInvulnerability && target instanceof LivingEntity living) {
-                living.invulnerableTime = 0;
+                living.setInvulnerableTime(0);
             }
             target.hurt(MagicDamage.of((ServerLevel) this.level(), this, this.getOwner()), this.damage);
             if (this.chargedExplosion) {

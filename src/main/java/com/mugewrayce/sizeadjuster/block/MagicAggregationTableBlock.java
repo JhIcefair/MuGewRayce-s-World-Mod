@@ -1,6 +1,5 @@
 package com.mugewrayce.sizeadjuster.block;
 
-import com.mojang.serialization.MapCodec;
 import com.mugewrayce.sizeadjuster.container.MagicAggregationTableMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -21,16 +20,8 @@ import net.minecraft.world.phys.BlockHitResult;
 /** 魔法聚合台（W10 起：方块右键打开 GUI + 5 秒服务端计时；W12 加水平朝向）。 */
 public class MagicAggregationTableBlock extends AbstractFacingMagicBlock {
 
-    public static final MapCodec<MagicAggregationTableBlock> CODEC =
-            BlockBehaviour.simpleCodec(MagicAggregationTableBlock::new);
-
     public MagicAggregationTableBlock(BlockBehaviour.Properties properties) {
         super(properties);
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override

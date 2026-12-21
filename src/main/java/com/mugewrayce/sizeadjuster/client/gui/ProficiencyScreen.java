@@ -8,7 +8,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * 玩家魔法熟练度界面（W25；感知水晶右键打开，无背景贴图；W36 五池）。
@@ -49,9 +48,7 @@ public class ProficiencyScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        int key = event.key();
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER
-                || key == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.isConfirmation() || event.isEscape()) {
             this.onClose();
             return true;
         }
@@ -59,8 +56,8 @@ public class ProficiencyScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         int centerX = this.width / 2;
         int top = this.height / 2 - 70;
 

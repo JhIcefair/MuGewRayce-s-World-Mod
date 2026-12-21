@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "mugewrayce-mod:mod_booklet"
+        "recipes": "mugewrayce-mod:mod_booklet"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

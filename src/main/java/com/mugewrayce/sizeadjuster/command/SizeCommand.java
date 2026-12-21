@@ -1,13 +1,16 @@
 package com.mugewrayce.sizeadjuster.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mugewrayce.sizeadjuster.util.PlayerRoles;
 import com.mugewrayce.sizeadjuster.util.SizeAttributes;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,6 +33,14 @@ import static net.minecraft.commands.Commands.literal;
  */
 public class SizeCommand {
 
+    private static final SuggestionProvider<CommandSourceStack> SPECIAL_SIZE_SUGGESTIONS =
+            SuggestionProviders.serverOnly((server, ctx, builder) ->
+                    SuggestionContext.suggest(SizeAttributes.SPECIAL_IDS, builder));
+
+    private static final SuggestionProvider<CommandSourceStack> SPECIAL_ROLE_SUGGESTIONS =
+            SuggestionProviders.serverOnly((server, ctx, builder) ->
+                    SuggestionContext.suggest(PlayerRoles.SPECIAL_IDS, builder));
+
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("mugewrayce")
             .then(literal("size")
@@ -40,29 +51,24 @@ public class SizeCommand {
                     )
                 )
                 .then(literal("adjust")
-                    .then(argument("height", IntegerArgumentType.integer(10, 1000))
+                    .then(argument("height", IntegerArgument.integer(10, 1000))
                         .executes(ctx -> executeAdjust(ctx.getSource().getPlayerOrException(),
-                                IntegerArgumentType.getInteger(ctx, "height")))
+                                IntegerArgument.getInteger(ctx, "height")))
                         .then(argument("target", EntityArgument.player())
                             .executes(ctx -> executeAdjust(EntityArgument.getPlayer(ctx, "target"),
-                                    IntegerArgumentType.getInteger(ctx, "height")))
+                                    IntegerArgument.getInteger(ctx, "height")))
                         )
                     )
                 )
                 .then(literal("special")
                     // W24：必须带 <特殊组>（目前只有 icefair），不再支持无参数写法
-                    .then(argument("specialId", StringArgumentType.word())
-                        .suggests((ctx, builder) -> {
-                            for (String id : SizeAttributes.SPECIAL_IDS) {
-                                builder.suggest(id);
-                            }
-                            return builder.buildFuture();
-                        })
+                    .then(argument("specialId", StringArgument.word())
+                        .suggests(SPECIAL_SIZE_SUGGESTIONS)
                         .executes(ctx -> executeSpecial(ctx.getSource().getPlayerOrException(),
-                                StringArgumentType.getString(ctx, "specialId")))
+                                StringArgument.getString(ctx, "specialId")))
                         .then(argument("target", EntityArgument.player())
                             .executes(ctx -> executeSpecial(EntityArgument.getPlayer(ctx, "target"),
-                                    StringArgumentType.getString(ctx, "specialId")))
+                                    StringArgument.getString(ctx, "specialId")))
                         )
                     )
                 )
@@ -91,13 +97,8 @@ public class SizeCommand {
                     )
                 )
                 .then(literal("special")
-                    .then(argument("specialId", StringArgumentType.word())
-                        .suggests((ctx, builder) -> {
-                            for (String id : PlayerRoles.SPECIAL_IDS) {
-                                builder.suggest(id);
-                            }
-                            return builder.buildFuture();
-                        })
+                    .then(argument("specialId", StringArgument.word())
+                        .suggests(SPECIAL_ROLE_SUGGESTIONS)
                         .executes(ctx -> executeSpecialRole(ctx, ctx.getSource().getPlayerOrException()))
                         .then(argument("target", EntityArgument.player())
                             .executes(ctx -> executeSpecialRole(ctx, EntityArgument.getPlayer(ctx, "target")))
@@ -115,7 +116,7 @@ public class SizeCommand {
 
     /** "special" 分支：按特殊角色字段名解析并切换。 */
     private static int executeSpecialRole(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
-        String id = StringArgumentType.getString(ctx, "specialId");
+        String id = StringArgument.getString(ctx, "specialId");
         int index = PlayerRoles.SPECIAL_IDS.indexOf(id);
         if (index < 0) {
             player.sendSystemMessage(Component.literal(

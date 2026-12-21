@@ -18,7 +18,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -343,8 +342,7 @@ public class MagicStaffScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        int key = event.key();
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (event.isConfirmation()) {
             this.confirm();
             return true;
         }
@@ -352,8 +350,8 @@ public class MagicStaffScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         graphics.centeredText(this.font,
                 Component.translatable("gui.mugewrayce-mod.magic_staff.title"),
@@ -392,7 +390,7 @@ public class MagicStaffScreen extends Screen {
         }
 
         for (Highlight highlight : this.highlights) {
-            if (!highlight.selected() || !highlight.button().visible) {
+            if (!highlight.selected() || !highlight.button().isVisible()) {
                 continue;
             }
             int x = highlight.button().getX();

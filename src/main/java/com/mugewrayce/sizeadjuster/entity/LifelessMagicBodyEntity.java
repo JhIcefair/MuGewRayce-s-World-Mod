@@ -9,6 +9,7 @@ import com.mugewrayce.sizeadjuster.util.PlayerRoles;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -153,7 +154,7 @@ public class LifelessMagicBodyEntity extends AbstractMagicBodyEntity {
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean hitByPlayer) {
         super.dropCustomDeathLoot(level, source, hitByPlayer);
         if (this.random.nextFloat() < CRYSTAL_DROP_CHANCE) {
-            this.drop(new ItemStack(MagicItems.magicCrystal), false, false);
+            this.drop(new ItemStack(MagicItems.magicCrystal), false, Prediction.SERVER_ONLY);
         }
     }
 

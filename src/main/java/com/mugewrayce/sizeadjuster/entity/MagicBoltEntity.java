@@ -10,6 +10,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -202,7 +203,8 @@ public class MagicBoltEntity extends AbstractStraightProjectile {
             LivingEntity livingTarget = target instanceof LivingEntity living ? living : null;
             // W19：点式命中音（线式每 tick 命中，不能发声，否则变成噪音）
             if (this.getKind() == KIND_POINT) {
-                SoundFx.at(this, SoundEvents.AMETHYST_CLUSTER_HIT, 0.6F, 1.4F);
+                SoundFx.at(this, SoundEvents.AMETHYST_CLUSTER.hitSound().map(Holder::value).orElse(null),
+                        0.6F, 1.4F);
             }
             if (this.healMode) {
                 if (livingTarget != null) {
@@ -217,7 +219,7 @@ public class MagicBoltEntity extends AbstractStraightProjectile {
                 return;
             }
             if (this.bypassInvulnerability && livingTarget != null) {
-                livingTarget.invulnerableTime = 0;
+                livingTarget.setInvulnerableTime(0);
             }
             target.hurt(MagicDamage.of((ServerLevel) this.level(), this, this.getOwner()), this.damage);
             this.awardProficiency(livingTarget);
@@ -241,7 +243,8 @@ public class MagicBoltEntity extends AbstractStraightProjectile {
         if (!this.level().isClientSide()) {
             // W19：点式命中方块音（线式同样不能发声）
             if (this.getKind() == KIND_POINT) {
-                SoundFx.at(this, SoundEvents.AMETHYST_BLOCK_HIT, 0.5F, 1.3F);
+                SoundFx.at(this, SoundEvents.AMETHYST_BLOCK.hitSound().map(Holder::value).orElse(null),
+                        0.5F, 1.3F);
             }
             // W24：蓄力点式（非治疗）命中方块 → 一次半径 2.0 的爆炸；NONE = 不破坏方块
             if (this.explodeOnBlock) {

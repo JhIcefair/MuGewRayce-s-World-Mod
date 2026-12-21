@@ -100,7 +100,7 @@ public class MagicCrystalScreen extends Screen {
                             : "gui.mugewrayce-mod.common.off")));
         }
         if (this.autoButton != null) {
-            this.autoButton.visible = this.supplyEnabled;
+            this.autoButton.setVisible(this.supplyEnabled);
             this.autoButton.active = this.supplyEnabled;
             this.autoButton.setMessage(Component.translatable(
                     "gui.mugewrayce-mod.magic_crystal.auto_supply_format",
@@ -115,8 +115,8 @@ public class MagicCrystalScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(this.font,
                 Component.translatable("gui.mugewrayce-mod.magic_crystal.title"),
                 this.width / 2, this.height / 2 - 60, 0xFFFFFFFF);

@@ -13,6 +13,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -54,25 +55,45 @@ public abstract class CrystalCaveBiomeMixin {
     @Unique
     private volatile Boolean w29$overworld;
 
-    @Inject(method = "getNoiseBiome(IIILnet/minecraft/world/level/biome/Climate$Sampler;)"
-            + "Lnet/minecraft/core/Holder;",
-            at = @At("HEAD"), cancellable = true)
-    private void w29$useIndependentZone(int quartX, int quartY, int quartZ,
-                                        Climate.Sampler sampler,
-                                        CallbackInfoReturnable<Holder<Biome>> cir) {
-        if (!WorldGenManaGate.isInstalled() || !this.w29$isOverworld()) {
+    @Inject(method = "createResolver", at = @At("RETURN"), cancellable = true)
+    private void w29$wrapResolver(Climate.Sampler sampler,
+                                  CallbackInfoReturnable<NoiseBiomeResolver> cir) {
+        this.w29$wrapNoiseBiomeResolver(cir);
+    }
+
+    @Inject(method = "createResolverForChunk", at = @At("RETURN"), cancellable = true)
+    private void w29$wrapChunkResolver(Climate.Sampler sampler,
+                                       int minQuartX, int minQuartY, int minQuartZ,
+                                       int quartSizeX, int quartSizeY, int quartSizeZ,
+                                       CallbackInfoReturnable<NoiseBiomeResolver> cir) {
+        this.w29$wrapNoiseBiomeResolver(cir);
+    }
+
+    @Unique
+    private void w29$wrapNoiseBiomeResolver(CallbackInfoReturnable<NoiseBiomeResolver> cir) {
+        NoiseBiomeResolver original = cir.getReturnValue();
+        if (original == null) {
             return;
         }
+        cir.setReturnValue((quartX, quartY, quartZ) ->
+                this.w29$useIndependentZone(original, quartX, quartY, quartZ));
+    }
+
+    @Unique
+    private Holder<Biome> w29$useIndependentZone(NoiseBiomeResolver original,
+                                                 int quartX, int quartY, int quartZ) {
+        Holder<Biome> fallback = original.getNoiseBiome(quartX, quartY, quartZ);
+        if (!WorldGenManaGate.isInstalled() || !this.w29$isOverworld()) {
+            return fallback;
+        }
         if (!CrystalCaveZoneField.containsQuart(quartX, quartY, quartZ)) {
-            return;
+            return fallback;
         }
         if (CrystalCaveZoneField.markFirstHit()) {
             SizeAdjusterMod.LOGGER.info("富集洞穴独立区首次命中：quart {},{}", quartX, quartZ);
         }
         Holder<Biome> crystal = CrystalCaveBiomeHolder.get();
-        if (crystal != null) {
-            cir.setReturnValue(crystal);
-        }
+        return crystal != null ? crystal : fallback;
     }
 
     @Inject(method = "collectPossibleBiomes", at = @At("RETURN"), cancellable = true)

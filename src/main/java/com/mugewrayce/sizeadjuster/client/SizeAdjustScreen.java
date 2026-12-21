@@ -5,13 +5,13 @@ import com.mugewrayce.sizeadjuster.payload.SizeActionPayload;
 import com.mugewrayce.sizeadjuster.util.SizeAttributes;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.List;
 
@@ -103,7 +103,7 @@ public class SizeAdjustScreen extends Screen {
 
     private void goBack() {
         if (this.minecraft != null) {
-            this.minecraft.setScreen(this.parent);
+            this.minecraft.gui.setScreen(this.parent);
         }
     }
 
@@ -136,11 +136,11 @@ public class SizeAdjustScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         int key = event.key();
-        if (key == GLFW.GLFW_KEY_BACKSPACE && !this.input.isEmpty()) {
+        if (key == InputConstants.KEY_BACKSPACE && !this.input.isEmpty()) {
             this.input = this.input.substring(0, this.input.length() - 1);
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (event.isConfirmation()) {
             this.confirmInput();
             return true;
         }
@@ -148,8 +148,8 @@ public class SizeAdjustScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         int cx = this.width / 2;
 
         // 标题

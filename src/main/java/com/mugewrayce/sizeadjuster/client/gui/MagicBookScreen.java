@@ -152,14 +152,14 @@ public class MagicBookScreen extends Screen {
         if (this.minecraft == null || this.selectedSkill() != MagicSkill.SPACE_TELEPORT) {
             return;
         }
-        this.minecraft.setScreen(new MagicBookTeleportScreen(this, this.data));
+        this.minecraft.gui.setScreen(new MagicBookTeleportScreen(this, this.data));
     }
 
     private void openExclusion() {
         if (this.minecraft == null || this.selectedSkill() != MagicSkill.TIME_PAUSE) {
             return;
         }
-        this.minecraft.setScreen(new MagicBookExclusionScreen(this, this.data));
+        this.minecraft.gui.setScreen(new MagicBookExclusionScreen(this, this.data));
     }
 
     /** 二级界面保存后回写本地模型（服务端已由二级界面自己发包）。 */
@@ -182,8 +182,8 @@ public class MagicBookScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         int cx = this.width / 2;
 
         graphics.centeredText(this.font,
@@ -211,7 +211,7 @@ public class MagicBookScreen extends Screen {
         }
 
         for (Highlight highlight : this.highlights) {
-            if (!highlight.selected() || !highlight.button().visible) {
+            if (!highlight.selected() || !highlight.button().isVisible()) {
                 continue;
             }
             int x = highlight.button().getX();

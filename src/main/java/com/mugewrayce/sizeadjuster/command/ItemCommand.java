@@ -1,19 +1,23 @@
 package com.mugewrayce.sizeadjuster.command;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mugewrayce.sizeadjuster.SizeAdjusterMod;
 import com.mugewrayce.sizeadjuster.item.InvalidItemRules;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -43,24 +47,27 @@ import static net.minecraft.commands.Commands.literal;
  */
 public final class ItemCommand {
 
+    private static final SuggestionProvider<CommandSourceStack> ITEM_ID_SUGGESTIONS =
+            SuggestionProviders.serverOnly((server, ctx, builder) ->
+                    SuggestionContext.suggest(suggestions(), builder));
+
     private ItemCommand() {
     }
 
     /** 生成 {@code itemgive} 分支，由 {@link SizeCommand} 挂到 {@code /mugewrayce} 根指令下。 */
     public static LiteralArgumentBuilder<CommandSourceStack> branch() {
         return literal("itemgive")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
-                .then(argument("id", StringArgumentType.string())
-                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
-                                suggestions(), builder))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+                .then(argument("id", StringArgument.string())
+                        .suggests(ITEM_ID_SUGGESTIONS)
                         .executes(ctx -> give(ctx, 1, ctx.getSource().getPlayerOrException()))
-                        .then(argument("count", IntegerArgumentType.integer(1, 64))
+                        .then(argument("count", IntegerArgument.integer(1, 64))
                                 .executes(ctx -> give(ctx,
-                                        IntegerArgumentType.getInteger(ctx, "count"),
+                                        IntegerArgument.getInteger(ctx, "count"),
                                         ctx.getSource().getPlayerOrException()))
                                 .then(argument("target", EntityArgument.player())
                                         .executes(ctx -> give(ctx,
-                                                IntegerArgumentType.getInteger(ctx, "count"),
+                                                IntegerArgument.getInteger(ctx, "count"),
                                                 EntityArgument.getPlayer(ctx, "target"))))
                         )
                         .then(argument("target", EntityArgument.player())
@@ -70,7 +77,7 @@ public final class ItemCommand {
     }
 
     private static int give(CommandContext<CommandSourceStack> ctx, int count, ServerPlayer target) {
-        String raw = StringArgumentType.getString(ctx, "id");
+        String raw = StringArgument.getString(ctx, "id");
         Identifier id = resolve(raw);
         Item item = id == null ? null : BuiltInRegistries.ITEM.getOptional(id).orElse(null);
         if (item == null) {
@@ -83,7 +90,7 @@ public final class ItemCommand {
         // 名称要在发放前取：add() 后栈可能被清空，空栈 getHoverName() 会变成 "Air"
         Component name = stack.getHoverName();
         if (!target.getInventory().add(stack)) {
-            target.drop(stack, false);
+            target.drop(stack, false, Prediction.SERVER_ONLY);
         }
         ctx.getSource().sendSuccess(() -> Component.translatable(
                 "command.mugewrayce.item.given", name, count, target.getDisplayName()), false);

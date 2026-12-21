@@ -1,9 +1,9 @@
 package com.mugewrayce.sizeadjuster.client.gui;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
@@ -63,18 +63,18 @@ public abstract class AbstractModScreen<T extends AbstractContainerMenu> extends
             return;
         }
         if (this.parentScreen != null) {
-            this.minecraft.setScreen(this.parentScreen);
+            this.minecraft.gui.setScreen(this.parentScreen);
         } else {
             this.onClose();
         }
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         // 与 26.1 原版 ContainerScreen 一致：先画菜单遮罩，再画 GUI 内容区。
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
+        super.extractBackground(graphics);
         if (this.backgroundTexture != null) {
-            graphics.blit(RenderPipelines.GUI_TEXTURED, this.backgroundTexture,
+            graphics.blit(GuiPipeline.TEXTURED, this.backgroundTexture,
                     this.leftPos, this.topPos, 0.0F, 0.0F,
                     this.imageWidth, this.imageHeight, 256, 256);
         }

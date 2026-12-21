@@ -17,7 +17,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 
 import java.util.function.Function;
@@ -68,7 +68,7 @@ public final class BlockRegistry {
                 BlockBehaviour.Properties.of()
                         .strength(1.5F, 6.0F)
                         .requiresCorrectToolForDrops()
-                        .sound(SoundType.AMETHYST),
+                        .sound(BlockSoundSets.AMETHYST_BLOCK),
                 CrystalBlock::new);
         CRYSTAL_TABLE = registerBlock("crystal_table", CrystalTableBlock::new);
         // W25：感知水晶（硬度 1.5 / 抗爆 6 / 镐类可挖 / 紫水晶音效 / 不发光 / 非完整方块）
@@ -76,7 +76,7 @@ public final class BlockRegistry {
                 BlockBehaviour.Properties.of()
                         .strength(1.5F, 6.0F)
                         .requiresCorrectToolForDrops()
-                        .sound(SoundType.AMETHYST)
+                        .sound(BlockSoundSets.AMETHYST_BLOCK)
                         .noOcclusion(),
                 PerceptionCrystalBlock::new);
 
@@ -96,7 +96,7 @@ public final class BlockRegistry {
         return registerBlock(id, BlockBehaviour.Properties.of()
                 .strength(2.5F, 2.5F)
                 .requiresCorrectToolForDrops()
-                .sound(SoundType.WOOD), factory);
+                .sound(BlockSoundSets.WOOD), factory);
     }
 
     /**

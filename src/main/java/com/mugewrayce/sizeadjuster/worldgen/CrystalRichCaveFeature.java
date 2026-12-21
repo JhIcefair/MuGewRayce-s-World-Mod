@@ -1,5 +1,6 @@
 package com.mugewrayce.sizeadjuster.worldgen;
 
+import com.mojang.serialization.MapCodec;
 import com.mugewrayce.sizeadjuster.SizeAdjusterMod;
 import com.mugewrayce.sizeadjuster.registry.BlockRegistry;
 import net.minecraft.core.BlockPos;
@@ -12,9 +13,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
-import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -48,7 +48,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>不替换空气 / 水 / 岩浆，不破坏洞穴结构；只用 feature 的 {@link RandomSource}，不用全局随机。
  * 写方块严格限制在本区块内，避免世界生成期触发邻居区块级联。</p>
  */
-public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
+public class CrystalRichCaveFeature implements Feature {
+
+    public static final MapCodec<CrystalRichCaveFeature> CODEC =
+            MapCodec.unit(CrystalRichCaveFeature::new);
 
     /** 富集洞穴 biome 的注册键（探测器 / 特征 / mixin 共用）。 */
     public static final ResourceKey<Biome> CRYSTAL_RICH_CAVE = ResourceKey.create(
@@ -99,15 +102,14 @@ public class CrystalRichCaveFeature extends Feature<NoneFeatureConfiguration> {
     /** W35：低魔力富集区首次生成时打一条日志，便于运行验收。 */
     private static final AtomicBoolean LOW_FIRST = new AtomicBoolean();
 
-    public CrystalRichCaveFeature() {
-        super(NoneFeatureConfiguration.CODEC);
+    @Override
+    public MapCodec<CrystalRichCaveFeature> codec() {
+        return CODEC;
     }
 
     @Override
-    public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
-        WorldGenLevel level = context.level();
-        RandomSource random = context.random();
-        BlockPos origin = context.origin();
+    public boolean place(WorldGenLevel level, ChunkGenerator chunkGenerator,
+                         RandomSource random, BlockPos origin) {
         ChunkPos chunk = ChunkPos.containing(origin);
         int centerX = chunk.getMiddleBlockX();
         int centerZ = chunk.getMiddleBlockZ();

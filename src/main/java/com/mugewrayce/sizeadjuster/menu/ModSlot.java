@@ -28,7 +28,7 @@ public class ModSlot extends Slot {
 
     public ModSlot(Container container, int slot, int x, int y,
                    int maxStackSize, Predicate<ItemStack> mayPlace) {
-        super(container, slot, x, y);
+        super(container, slot, x, y, Slot.Section.CONTAINER);
         this.maxStackSize = maxStackSize;
         this.mayPlace = mayPlace;
     }

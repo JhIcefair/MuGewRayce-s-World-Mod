@@ -2,10 +2,10 @@ package com.mugewrayce.sizeadjuster.client.gui;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -123,9 +123,8 @@ public class TriStateButton extends AbstractWidget {
     // ------------------------------------------------------------------
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                            float partialTick) {
-        if (!this.visible) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        if (!this.isVisible()) {
             return;
         }
 
@@ -136,7 +135,7 @@ public class TriStateButton extends AbstractWidget {
             texture = this.pressedTexture;
         }
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture,
+        graphics.blit(GuiPipeline.TEXTURED, texture,
                 this.getX(), this.getY(), 0.0F, 0.0F,
                 this.getWidth(), this.getHeight(), this.getWidth(), this.getHeight());
 
@@ -149,7 +148,8 @@ public class TriStateButton extends AbstractWidget {
                 this.active ? this.textColor : 0xFFA0A0A0, true);
 
         if (!this.active && this.disabledReason != null && this.isHovered()) {
-            graphics.setTooltipForNextFrame(minecraft.font, this.disabledReason, mouseX, mouseY);
+            graphics.setTooltipForNextFrame(minecraft.font, this.disabledReason,
+                    graphics.mouseX(), graphics.mouseY());
         }
     }
 

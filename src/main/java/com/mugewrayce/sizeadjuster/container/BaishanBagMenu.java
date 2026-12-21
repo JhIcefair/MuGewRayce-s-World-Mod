@@ -41,7 +41,8 @@ public class BaishanBagMenu extends AbstractModMenu {
             for (int col = 0; col < 9; col++) {
                 this.addModSlot(new Slot(container, col + row * 9,
                         CONTAINER_X + col * 18,
-                        CONTAINER_Y + row * 18));
+                        CONTAINER_Y + row * 18,
+                        Slot.Section.CONTAINER));
             }
         }
 

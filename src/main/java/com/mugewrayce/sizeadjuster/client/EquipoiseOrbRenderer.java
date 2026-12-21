@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import org.joml.Matrix4f;
 
 /**
  * 净化魔法球渲染：面向相机的平面贴图（billboard），尺寸 0.25（与物品掉落物一致）。
@@ -54,7 +55,7 @@ public class EquipoiseOrbRenderer extends EntityRenderer<EquipoiseOrbEntity, Equ
     public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
         poseStack.pushPose();
         poseStack.scale(0.25F, 0.25F, 0.25F);
-        poseStack.mulPose(camera.orientation);
+        poseStack.mulPose(new Matrix4f().rotation(camera.orientation));
         RenderType renderType =
                 state.variant == EquipoiseOrbEntity.VARIANT_ZERO_RESET ? ZERO_RESET_RENDER_TYPE : STAFF_RENDER_TYPE;
         collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) -> {

@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import org.joml.Matrix4f;
 
 /**
  * 魔法阵渲染：净化系与 W14 魔法体系共用同一套“平面四边形 + 贴图”实现。
@@ -82,8 +83,8 @@ public class EquipoiseFormationRenderer
 
         poseStack.pushPose();
         if (vertical) {
-            poseStack.mulPose(Axis.YP.rotationDegrees(-state.yRot));
-            poseStack.mulPose(Axis.XP.rotationDegrees(state.xRot));
+            poseStack.mulPose(new Matrix4f().rotation(Axis.YP.rotationDegrees(-state.yRot)));
+            poseStack.mulPose(new Matrix4f().rotation(Axis.XP.rotationDegrees(state.xRot)));
             poseStack.scale(state.size, state.size, 1.0F);
             collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) -> {
                 vertex(consumer, pose, state.lightCoords, color, -0.5F, 0.5F, 0.0F, 0.0F, 0.0F);

@@ -4,7 +4,6 @@ import com.mugewrayce.sizeadjuster.SizeAdjusterMod;
 import com.mugewrayce.sizeadjuster.magic.exam.ExamText;
 import com.mugewrayce.sizeadjuster.payload.ExamHudPayload;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -49,13 +48,13 @@ public final class ExamHudRenderer {
         current = null;
     }
 
-    private static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+    private static void render(GuiGraphicsExtractor graphics) {
         ExamHudPayload payload = current;
         if (payload == null) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui) {
+        if (minecraft.player == null || minecraft.gui.hud.isHidden()) {
             return;
         }
         Component line1;

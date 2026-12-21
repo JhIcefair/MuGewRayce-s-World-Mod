@@ -1,6 +1,5 @@
 package com.mugewrayce.sizeadjuster.block;
 
-import com.mojang.serialization.MapCodec;
 import com.mugewrayce.sizeadjuster.container.CrystalTableMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -24,16 +23,8 @@ import net.minecraft.world.phys.BlockHitResult;
  */
 public class CrystalTableBlock extends AbstractFacingMagicBlock {
 
-    public static final MapCodec<CrystalTableBlock> CODEC =
-            BlockBehaviour.simpleCodec(CrystalTableBlock::new);
-
     public CrystalTableBlock(BlockBehaviour.Properties properties) {
         super(properties);
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override

@@ -23,7 +23,7 @@ public class InfiniteSlot extends Slot {
     private final Supplier<ItemStack> resident;
 
     public InfiniteSlot(Container container, int slot, int x, int y, Supplier<ItemStack> resident) {
-        super(container, slot, x, y);
+        super(container, slot, x, y, Slot.Section.CONTAINER);
         this.resident = resident;
     }
 
