@@ -4,12 +4,12 @@ import com.mugewrayce.sizeadjuster.client.gui.BackButton;
 import com.mugewrayce.sizeadjuster.payload.SizeActionPayload;
 import com.mugewrayce.sizeadjuster.util.SizeAttributes;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
@@ -33,6 +33,9 @@ public class SizeAdjustScreen extends Screen {
 
     /** 身高输入（仅数字）。 */
     private String input = "";
+
+    /** 身高输入框（标准 EditBox，负责聚焦、光标、文本输入与 IME）。 */
+    private EditBox inputBox;
 
     /** 当前属性状态文本（本地玩家属性 + 服务端回发刷新；文本组件按客户端语言渲染）。 */
     private List<Component> status = List.of();
@@ -68,6 +71,20 @@ public class SizeAdjustScreen extends Screen {
         this.boxX = cx - 60;
         this.boxY = this.height / 2 - 6;
 
+        // 26.4 改用 SDL 文本输入：只有获得焦点的 EditBox 才会开启文本输入，
+        // 因此这里不能再用自绘输入框 + Screen.charTyped 的旧写法。
+        this.inputBox = new EditBox(this.font, this.boxX, this.boxY, 120, 20,
+                Component.translatable("gui.mugewrayce-mod.size.title"));
+        this.inputBox.setMaxLength(4);
+        this.inputBox.setCentered(true);
+        this.inputBox.setTextColor(0xFFFFFFFF);
+        this.inputBox.setHint(Component.translatable("gui.mugewrayce-mod.size.input_hint")
+                .copy().withStyle(ChatFormatting.GRAY));
+        this.inputBox.setResponder(this::onInputChanged);
+        this.inputBox.setValue(this.input);
+        this.addRenderableWidget(this.inputBox);
+        this.setInitialFocus(this.inputBox);
+
         // 中间：确定应用（输入框下方）
         this.addRenderableWidget(Button.builder(
                         Component.translatable("gui.mugewrayce-mod.size.apply"), b -> confirmInput())
@@ -96,9 +113,31 @@ public class SizeAdjustScreen extends Screen {
         ClientPlayNetworking.send(new SizeActionPayload(SizeActionPayload.ACTION_QUERY_STATUS, 0));
     }
 
+    /** 打开 / 重建界面时优先聚焦身高输入框（键盘打开时也不让 Screen 把焦点移给按钮）。 */
+    @Override
+    protected void setInitialFocus() {
+        if (this.inputBox != null) {
+            this.setInitialFocus(this.inputBox);
+        } else {
+            super.setInitialFocus();
+        }
+    }
+
     /** 服务端状态回发回调（客户端接收器调用）。 */
     public void setStatus(List<Component> status) {
         this.status = status;
+    }
+
+    /** 输入框只保留最多 4 位 ASCII 数字；过滤掉其他字符并同步到 input。 */
+    private void onInputChanged(String value) {
+        String digits = value.replaceAll("[^0-9]", "");
+        if (digits.length() > 4) {
+            digits = digits.substring(0, 4);
+        }
+        this.input = digits;
+        if (this.inputBox != null && !digits.equals(value)) {
+            this.inputBox.setValue(digits);
+        }
     }
 
     private void goBack() {
@@ -122,24 +161,8 @@ public class SizeAdjustScreen extends Screen {
         ClientPlayNetworking.send(new SizeActionPayload(action, height));
     }
 
-    /** 数字字符输入（文本输入的标准通道）。 */
-    @Override
-    public boolean charTyped(CharacterEvent event) {
-        String s = event.codepointAsString();
-        if (s.length() == 1 && s.charAt(0) >= '0' && s.charAt(0) <= '9' && this.input.length() < 4) {
-            this.input += s.charAt(0);
-            return true;
-        }
-        return super.charTyped(event);
-    }
-
     @Override
     public boolean keyPressed(KeyEvent event) {
-        int key = event.key();
-        if (key == InputConstants.KEY_BACKSPACE && !this.input.isEmpty()) {
-            this.input = this.input.substring(0, this.input.length() - 1);
-            return true;
-        }
         if (event.isConfirmation()) {
             this.confirmInput();
             return true;
@@ -156,16 +179,6 @@ public class SizeAdjustScreen extends Screen {
         graphics.centeredText(this.font,
                 Component.translatable("gui.mugewrayce-mod.size.title"),
                 cx, this.height / 2 - 92, 0xFFFFFFFF);
-
-        // 中间：输入框（边框 + 背景 + 文本）
-        graphics.fill(this.boxX - 1, this.boxY - 1, this.boxX + 121, this.boxY + 21, 0xFFAAAAAA);
-        graphics.fill(this.boxX, this.boxY, this.boxX + 120, this.boxY + 20, 0xFF000000);
-        boolean empty = this.input.isEmpty();
-        Component inputText = empty
-                ? Component.translatable("gui.mugewrayce-mod.size.input_hint")
-                : Component.literal(this.input);
-        graphics.centeredText(this.font, inputText, cx, this.boxY + 4,
-                empty ? 0xFF888888 : 0xFFFFFFFF);
 
         // 左侧：当前全部属性值（同 /mugewrayce size status 输出内容）
         graphics.centeredText(this.font,
