@@ -568,7 +568,8 @@ public class BookletScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (event.button() == 0 && event.y() >= this.contentTop && event.y() < this.contentBottom) {
+        // 26.4 的鼠标事件改用 SDL 按键编号（左键为 1），不能再按 GLFW 的 0 判断。
+        if (event.isLeftMouse() && event.y() >= this.contentTop && event.y() < this.contentBottom) {
             double x = event.x();
             double y = event.y();
             if (x >= this.leftX && x < this.leftX + this.leftW) {
