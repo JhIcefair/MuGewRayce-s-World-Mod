@@ -68,7 +68,7 @@ public class CrystalTableScreen extends AbstractModScreen<CrystalTableMenu> {
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
         graphics.text(this.font, this.title, this.titleLabelX + 1, this.titleLabelY + 1,
                 0xFF9FB0D0, false);
         graphics.text(this.font, this.title, this.titleLabelX, this.titleLabelY,
@@ -78,8 +78,8 @@ public class CrystalTableScreen extends AbstractModScreen<CrystalTableMenu> {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         graphics.text(this.font,
                 Component.translatable("gui.mugewrayce-mod.crystal_table.split"),

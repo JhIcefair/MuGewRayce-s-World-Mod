@@ -6,6 +6,7 @@ import com.mugewrayce.sizeadjuster.magic.exam.ExamAttack;
 import com.mugewrayce.sizeadjuster.magic.exam.ExamSpec;
 import com.mugewrayce.sizeadjuster.util.PlayerRoles;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -66,7 +67,7 @@ public class TrialMagicBodyEntity extends AbstractMagicBodyEntity {
         super(type, level);
         // W08 的骨架默认“站着不动 + 无敌”；有 AI / 可击杀的变体在 applyExamConfig 里改回来
         this.setNoAi(true);
-        this.setInvulnerable(true);
+        this.setPermanentlyInvulnerable(true);
         this.setPersistenceRequired();
     }
 
@@ -111,7 +112,7 @@ public class TrialMagicBodyEntity extends AbstractMagicBodyEntity {
         this.configuredInvulnerable = spec.invulnerable();
         // W19：3 秒冷静期——不动、不攻击、免疫一切伤害；到期后按规格恢复
         this.graceTicks = GRACE_TICKS;
-        this.setInvulnerable(true);
+        this.setPermanentlyInvulnerable(true);
         this.setNoAi(true);
         this.setPersistenceRequired();
         this.installGoals();
@@ -129,7 +130,7 @@ public class TrialMagicBodyEntity extends AbstractMagicBodyEntity {
         }
         this.graceTicks--;
         if (this.graceTicks == 0) {
-            this.setInvulnerable(this.configuredInvulnerable);
+            this.setPermanentlyInvulnerable(this.configuredInvulnerable);
             this.setNoAi(!this.examAi);
         }
     }
@@ -153,7 +154,7 @@ public class TrialMagicBodyEntity extends AbstractMagicBodyEntity {
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean hitByPlayer) {
         super.dropCustomDeathLoot(level, source, hitByPlayer);
         if (this.random.nextFloat() < CRYSTAL_DROP_CHANCE) {
-            this.drop(new ItemStack(MagicItems.magicCrystal), false, false);
+            this.drop(new ItemStack(MagicItems.magicCrystal), false, Prediction.SERVER_ONLY);
         }
     }
 
@@ -286,7 +287,7 @@ public class TrialMagicBodyEntity extends AbstractMagicBodyEntity {
         }
         // W19：读档不恢复冷静期，按存档里的 AI / 无敌归一化
         this.graceTicks = 0;
-        this.setInvulnerable(this.configuredInvulnerable);
+        this.setPermanentlyInvulnerable(this.configuredInvulnerable);
         this.setNoAi(!this.examAi);
         this.installGoals();
     }

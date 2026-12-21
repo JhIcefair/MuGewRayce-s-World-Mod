@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "mugewrayce-mod:mana_detector"
+        "recipes": "mugewrayce-mod:mana_detector"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

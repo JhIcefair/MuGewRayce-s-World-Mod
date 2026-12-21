@@ -11,7 +11,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * 魔法书二级界面 1：空间传送目标坐标（W12；无背景）。
@@ -94,7 +93,7 @@ public class MagicBookTeleportScreen extends Screen {
             }
             // W17：确认执行后直接回游戏画面，不再停留在设置界面（ESC 仍回上一级）
             if (this.minecraft != null) {
-                this.minecraft.setScreen(null);
+                this.minecraft.gui.setScreen(null);
             }
         } catch (NumberFormatException ignored) {
             this.error = Component.translatable("gui.mugewrayce-mod.common.invalid_input");
@@ -107,7 +106,7 @@ public class MagicBookTeleportScreen extends Screen {
 
     private void goBack() {
         if (this.minecraft != null) {
-            this.minecraft.setScreen(this.parent);
+            this.minecraft.gui.setScreen(this.parent);
         }
     }
     @Override
@@ -117,8 +116,7 @@ public class MagicBookTeleportScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        int key = event.key();
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (event.isConfirmation()) {
             this.confirm();
             return true;
         }
@@ -126,8 +124,8 @@ public class MagicBookTeleportScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         int cx = this.width / 2;
 
         graphics.centeredText(this.font,

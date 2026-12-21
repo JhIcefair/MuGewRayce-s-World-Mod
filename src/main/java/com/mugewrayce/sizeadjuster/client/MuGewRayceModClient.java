@@ -1,5 +1,6 @@
 package com.mugewrayce.sizeadjuster.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mugewrayce.sizeadjuster.SizeAdjusterMod;
 import com.mugewrayce.sizeadjuster.clientbridge.ScreenOpener;
 import com.mugewrayce.sizeadjuster.clientbridge.ScreenOpenerHolder;
@@ -46,15 +47,16 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.gui.screens.MenuScreens;
-import net.minecraft.client.renderer.texture.SimpleTexture;
+import net.minecraft.client.renderer.entity.EntityRenderers;
+import net.minecraft.client.renderer.texture.TextureProvider2d;
+import net.minecraft.core.WritableRegistry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * 客户端入口。
@@ -82,39 +84,39 @@ public class MuGewRayceModClient implements ClientModInitializer {
         ScreenOpenerHolder.set(new ScreenOpener() {
             @Override
             public void openBookOfLing() {
-                Minecraft.getInstance().setScreen(new BookOfLingScreen());
+                Minecraft.getInstance().gui.setScreen(new BookOfLingScreen());
             }
 
             @Override
             public void openModBooklet() {
                 // 独立“模组介绍册”物品：右键直接打开三栏 GUI，不经过柃之册一级界面。
                 // parent 传 null，关闭 / ESC 直接回到游戏。
-                Minecraft.getInstance().setScreen(new BookletScreen());
+                Minecraft.getInstance().gui.setScreen(new BookletScreen());
             }
 
             @Override
             public void openRoleSwitch() {
-                Minecraft.getInstance().setScreen(new RoleSwitchScreen());
+                Minecraft.getInstance().gui.setScreen(new RoleSwitchScreen());
             }
 
             @Override
             public void openEquipoiseStaffSettings() {
-                Minecraft.getInstance().setScreen(new EquipoiseStaffScreen());
+                Minecraft.getInstance().gui.setScreen(new EquipoiseStaffScreen());
             }
 
             @Override
             public void openMagicStaffSettings() {
-                Minecraft.getInstance().setScreen(new MagicStaffScreen());
+                Minecraft.getInstance().gui.setScreen(new MagicStaffScreen());
             }
 
             @Override
             public void openCrystalSettings() {
-                Minecraft.getInstance().setScreen(new MagicCrystalScreen());
+                Minecraft.getInstance().gui.setScreen(new MagicCrystalScreen());
             }
 
             @Override
             public void openMagicBook() {
-                Minecraft.getInstance().setScreen(new MagicBookScreen());
+                Minecraft.getInstance().gui.setScreen(new MagicBookScreen());
             }
 
             @Override
@@ -125,7 +127,7 @@ public class MuGewRayceModClient implements ClientModInitializer {
                 }
                 MagicBookData data = minecraft.player.getMainHandItem()
                         .getOrDefault(ModComponents.MAGIC_BOOK_DATA, MagicBookData.DEFAULT);
-                minecraft.setScreen(new MagicBookTeleportScreen(null, data));
+                minecraft.gui.setScreen(new MagicBookTeleportScreen(null, data));
             }
 
             @Override
@@ -136,17 +138,17 @@ public class MuGewRayceModClient implements ClientModInitializer {
                 }
                 MagicBookData data = minecraft.player.getMainHandItem()
                         .getOrDefault(ModComponents.MAGIC_BOOK_DATA, MagicBookData.DEFAULT);
-                minecraft.setScreen(new MagicBookExclusionScreen(null, data));
+                minecraft.gui.setScreen(new MagicBookExclusionScreen(null, data));
             }
 
             @Override
             public void openStudyCert() {
-                Minecraft.getInstance().setScreen(new StudyCertScreen());
+                Minecraft.getInstance().gui.setScreen(new StudyCertScreen());
             }
 
             @Override
             public void openManaDetectorSettings() {
-                Minecraft.getInstance().setScreen(new ManaDetectorSettingsScreen());
+                Minecraft.getInstance().gui.setScreen(new ManaDetectorSettingsScreen());
             }
 
             @Override
@@ -169,7 +171,7 @@ public class MuGewRayceModClient implements ClientModInitializer {
 
             @Override
             public void openLifeMigration() {
-                Minecraft.getInstance().setScreen(new LifeMigrationScreen());
+                Minecraft.getInstance().gui.setScreen(new LifeMigrationScreen());
             }
         });
 
@@ -177,16 +179,16 @@ public class MuGewRayceModClient implements ClientModInitializer {
         KeyMapping.Category category = new KeyMapping.Category(
                 Identifier.fromNamespaceAndPath(SizeAdjusterMod.MOD_ID, "mugewrayce"));
         SWITCH_KEYS[EquipoiseSwitchMatrix.DIR_UP] =
-                registerSwitchKey("key.mugewrayce.switch_staff", GLFW.GLFW_KEY_UP, category);
+                registerSwitchKey("key.mugewrayce.switch_staff", InputConstants.KEY_UP, category);
         SWITCH_KEYS[EquipoiseSwitchMatrix.DIR_DOWN] =
-                registerSwitchKey("key.mugewrayce.switch_holy_sword", GLFW.GLFW_KEY_DOWN, category);
+                registerSwitchKey("key.mugewrayce.switch_holy_sword", InputConstants.KEY_DOWN, category);
         SWITCH_KEYS[EquipoiseSwitchMatrix.DIR_LEFT] =
-                registerSwitchKey("key.mugewrayce.switch_holy_bow", GLFW.GLFW_KEY_LEFT, category);
+                registerSwitchKey("key.mugewrayce.switch_holy_bow", InputConstants.KEY_LEFT, category);
         SWITCH_KEYS[EquipoiseSwitchMatrix.DIR_RIGHT] =
-                registerSwitchKey("key.mugewrayce.switch_zero_reset", GLFW.GLFW_KEY_RIGHT, category);
+                registerSwitchKey("key.mugewrayce.switch_zero_reset", InputConstants.KEY_RIGHT, category);
 
         // W12 综合设置按键（i）：按主手物品分发
-        settingsKey = registerSwitchKey("key.mugewrayce.settings", GLFW.GLFW_KEY_I, category);
+        settingsKey = registerSwitchKey("key.mugewrayce.settings", InputConstants.KEY_I, category);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             for (int direction = 0; direction < SWITCH_KEYS.length; direction++) {
@@ -199,7 +201,7 @@ public class MuGewRayceModClient implements ClientModInitializer {
 
             // i 键：只按主手分发；副手不触发；已有界面时只清空点击，不叠加打开
             while (settingsKey.consumeClick()) {
-                if (client.player == null || client.screen != null) {
+                if (client.player == null || client.gui.screen() != null) {
                     continue;
                 }
                 ItemStack held = client.player.getMainHandItem();
@@ -237,19 +239,25 @@ public class MuGewRayceModClient implements ClientModInitializer {
                 MagicParticles.MAGIC_LINE, MagicParticleProvider::new);
 
         // 净化魔法球 / 净化法阵 / 净化魔法阵（法杖施法）渲染器
-        EntityRendererRegistry.register(ModEntities.EQUIPOISE_ORB, EquipoiseOrbRenderer::new);
-        EntityRendererRegistry.register(ModEntities.MAGIC_BOLT, MagicBoltRenderer::new);
-        EntityRendererRegistry.register(ModEntities.EQUIPOISE_CIRCLE, EquipoiseCircleRenderer::new);
-        EntityRendererRegistry.register(ModEntities.EQUIPOISE_FORMATION, EquipoiseFormationRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER,
+                ModEntities.EQUIPOISE_ORB, EquipoiseOrbRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER,
+                ModEntities.MAGIC_BOLT, MagicBoltRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER,
+                ModEntities.EQUIPOISE_CIRCLE, EquipoiseCircleRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER,
+                ModEntities.EQUIPOISE_FORMATION, EquipoiseFormationRenderer::new);
 
         // 两种魔法体共用玩家模型渲染器（贴图 ls\19.png）
-        EntityRendererRegistry.register(ModEntities.LIFELESS_MAGIC_BODY, MagicBodyRenderer::new);
-        EntityRendererRegistry.register(ModEntities.TRIAL_MAGIC_BODY, MagicBodyRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER,
+                ModEntities.LIFELESS_MAGIC_BODY, MagicBodyRenderer::new);
+        EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER,
+                ModEntities.TRIAL_MAGIC_BODY, MagicBodyRenderer::new);
 
         // 柃之册尺寸 GUI：接收服务端回发的当前属性状态（更新已打开的尺寸 GUI 左侧面板）
         ClientPlayNetworking.registerGlobalReceiver(SizeStatusPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> {
-                    if (Minecraft.getInstance().screen instanceof SizeAdjustScreen sizeScreen) {
+                    if (Minecraft.getInstance().gui.screen() instanceof SizeAdjustScreen sizeScreen) {
                         sizeScreen.setStatus(payload.lines());
                     }
                 }));
@@ -258,7 +266,7 @@ public class MuGewRayceModClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(RoleStatusPayload.TYPE, (payload, context) ->
                 context.client().execute(() -> {
                     RoleSwitchScreen.onRoleStatus(payload.role());
-                    if (Minecraft.getInstance().screen instanceof LifeMigrationScreen migrationScreen) {
+                    if (Minecraft.getInstance().gui.screen() instanceof LifeMigrationScreen migrationScreen) {
                         migrationScreen.onRoleStatus(payload.role());
                     }
                 }));
@@ -266,7 +274,7 @@ public class MuGewRayceModClient implements ClientModInitializer {
         // W25：感知水晶 → 玩家魔法熟练度界面（S2C 快照，客户端只读）
         ClientPlayNetworking.registerGlobalReceiver(ProficiencySnapshotPayload.TYPE, (payload, context) ->
                 context.client().execute(() ->
-                        Minecraft.getInstance().setScreen(new ProficiencyScreen(payload))));
+                        Minecraft.getInstance().gui.setScreen(new ProficiencyScreen(payload))));
 
         // W36：探测器三项状态由当前存档同步；设置界面改动也以服务端回写为准
         ClientPlayNetworking.registerGlobalReceiver(ManaDetectorSettingsPayload.TYPE, (payload, context) ->
@@ -293,32 +301,38 @@ public class MuGewRayceModClient implements ClientModInitializer {
                                 com.mugewrayce.sizeadjuster.client.ExamHudRenderer.accept(payload)));
 
         // 百杉包 GUI（依赖 fabric-menu-api-v1 的 classtweaker 使 register/ScreenConstructor 公开）
-        MenuScreens.register(BaishanBagMenu.TYPE,
+        MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+                BaishanBagMenu.TYPE,
                 (MenuScreens.ScreenConstructor<BaishanBagMenu, BagScreen>) (menu, inventory, title) ->
                         new BagScreen(menu, inventory, title));
 
         // W10：聚合台 GUI
-        MenuScreens.register(MagicAggregationTableMenu.TYPE,
+        MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+                MagicAggregationTableMenu.TYPE,
                 (MenuScreens.ScreenConstructor<MagicAggregationTableMenu, MagicAggregationTableScreen>)
                         (menu, inventory, title) -> new MagicAggregationTableScreen(menu, inventory, title));
 
         // W10：附加台 GUI
-        MenuScreens.register(MagicAttachmentTableMenu.TYPE,
+        MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+                MagicAttachmentTableMenu.TYPE,
                 (MenuScreens.ScreenConstructor<MagicAttachmentTableMenu, MagicAttachmentTableScreen>)
                         (menu, inventory, title) -> new MagicAttachmentTableScreen(menu, inventory, title));
 
         // W11：魔法学习讲台 GUI
-        MenuScreens.register(MagicStudyLecternMenu.TYPE,
+        MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+                MagicStudyLecternMenu.TYPE,
                 (MenuScreens.ScreenConstructor<MagicStudyLecternMenu, MagicStudyLecternScreen>)
                         (menu, inventory, title) -> new MagicStudyLecternScreen(menu, inventory, title));
 
         // W20：水晶拆合台 GUI
-        MenuScreens.register(CrystalTableMenu.TYPE,
+        MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+                CrystalTableMenu.TYPE,
                 (MenuScreens.ScreenConstructor<CrystalTableMenu, CrystalTableScreen>)
                         (menu, inventory, title) -> new CrystalTableScreen(menu, inventory, title));
 
         // W16：高级魔法学习讲台 GUI（同一屏幕，高级皮肤）
-        MenuScreens.register(MagicStudyLecternMenu.ADVANCED_TYPE,
+        MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+                MagicStudyLecternMenu.ADVANCED_TYPE,
                 (MenuScreens.ScreenConstructor<MagicStudyLecternMenu, MagicStudyLecternScreen>)
                         (menu, inventory, title) -> new MagicStudyLecternScreen(menu, inventory, title,
                                 MagicStudyLecternScreen.LecternSkin.ADVANCED));
@@ -363,7 +377,8 @@ public class MuGewRayceModClient implements ClientModInitializer {
     }
 
     private static void registerGuiTexture(Minecraft client, Identifier texture) {
-        client.getTextureManager().registerAndLoad(texture, new SimpleTexture(texture));
+        client.getTextureManager().registerProvider(texture, TextureProvider2d.INSTANCE);
+        client.getTextureManager().getTexture(texture);
     }
 
     private static KeyMapping registerSwitchKey(String translationKey, int defaultKey, KeyMapping.Category category) {

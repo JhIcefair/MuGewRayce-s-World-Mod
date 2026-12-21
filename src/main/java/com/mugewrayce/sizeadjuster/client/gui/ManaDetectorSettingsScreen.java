@@ -7,7 +7,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * 魔力值探测器设置界面（W25；主手探测器按 I 打开，无背景贴图）。
@@ -99,9 +98,7 @@ public class ManaDetectorSettingsScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        int key = event.key();
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER
-                || key == GLFW.GLFW_KEY_ESCAPE) {
+        if (event.isConfirmation() || event.isEscape()) {
             this.onClose();
             return true;
         }
@@ -109,8 +106,8 @@ public class ManaDetectorSettingsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(this.font,
                 Component.translatable("gui.mugewrayce-mod.mana_detector.settings"),
                 this.width / 2, this.height / 2 - 80, 0xFFFFFFFF);

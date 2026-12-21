@@ -20,9 +20,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class ExamChestProtectionMixin {
 
     @Inject(method = "setBlock(Lnet/minecraft/core/BlockPos;"
-            + "Lnet/minecraft/world/level/block/state/BlockState;I)Z",
+            + "Lnet/minecraft/world/level/block/state/BlockState;II)Z",
             at = @At("HEAD"), cancellable = true)
-    private void mugewrayce$protectExamChest(BlockPos pos, BlockState state, int flags,
+    private void mugewrayce$protectExamChest(BlockPos pos, BlockState state, int flags, int updateLimit,
                                              CallbackInfoReturnable<Boolean> cir) {
         Level self = (Level) (Object) this;
         if (self.isClientSide() || pos == null || state == null) {

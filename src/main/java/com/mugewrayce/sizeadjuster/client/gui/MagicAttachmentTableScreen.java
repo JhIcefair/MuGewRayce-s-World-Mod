@@ -57,7 +57,7 @@ public class MagicAttachmentTableScreen extends AbstractModScreen<MagicAttachmen
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
         // 标题色 #6A0C8A + 1px 浅色阴影；背包标签 x=39，y 用基类默认。
         graphics.text(this.font, this.title, this.titleLabelX + 1, this.titleLabelY + 1,
                 0xFFC9A0D8, false);
@@ -68,8 +68,8 @@ public class MagicAttachmentTableScreen extends AbstractModScreen<MagicAttachmen
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         Component hint = hintComponent(this.menu.getHintCode());
         if (hint != null) {

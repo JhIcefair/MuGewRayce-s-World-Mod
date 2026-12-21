@@ -191,7 +191,7 @@ public final class TimePauseZone {
             if (player.position().distanceToSqr(frozen) > 1.0E-4D) {
                 player.teleportTo(frozen.x, frozen.y, frozen.z);
             }
-            player.hurtMarked = true;
+            player.syncVelocity = true;
         }
     }
 

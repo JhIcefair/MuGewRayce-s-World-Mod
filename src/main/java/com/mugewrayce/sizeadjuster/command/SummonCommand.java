@@ -3,12 +3,13 @@ package com.mugewrayce.sizeadjuster.command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mugewrayce.sizeadjuster.entity.ModEntities;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.EntitySpawnReason;
 
 import static net.minecraft.commands.Commands.literal;
@@ -34,7 +35,7 @@ public final class SummonCommand {
     /** 生成 {@code summon} 分支，由 {@link SizeCommand} 挂到 {@code /mugewrayce} 根指令下。 */
     public static LiteralArgumentBuilder<CommandSourceStack> branch() {
         return literal("summon")
-                .requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(literal("lifeless_magic_body")
                         .executes(ctx -> summon(ctx, ctx.getSource().getPlayerOrException()))
                 );

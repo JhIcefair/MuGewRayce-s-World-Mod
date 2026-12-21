@@ -8,7 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.Holder;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -93,21 +95,24 @@ public final class SkillEffects {
         if (level.getBlockState(pos).is(Blocks.BLUE_ICE)) {
             return new Plan(MagicNumbers.MANA_MELT_PER_BLOCK,
                     () -> {
-                        SoundFx.at(level, pos, SoundEvents.GLASS_BREAK, 0.7F, 1.1F);
+                        SoundFx.at(level, pos, SoundEvents.GLASS.breakSound().map(Holder::value).orElse(null),
+                                0.7F, 1.1F);
                         level.setBlockAndUpdate(pos, Blocks.PACKED_ICE.defaultBlockState());
                     });
         }
         if (level.getBlockState(pos).is(Blocks.PACKED_ICE)) {
             return new Plan(MagicNumbers.MANA_MELT_PER_BLOCK,
                     () -> {
-                        SoundFx.at(level, pos, SoundEvents.GLASS_BREAK, 0.7F, 1.1F);
+                        SoundFx.at(level, pos, SoundEvents.GLASS.breakSound().map(Holder::value).orElse(null),
+                                0.7F, 1.1F);
                         level.setBlockAndUpdate(pos, Blocks.ICE.defaultBlockState());
                     });
         }
         if (level.getBlockState(pos).is(Blocks.ICE)) {
             return new Plan(MagicNumbers.MANA_MELT_PER_BLOCK,
                     () -> {
-                        SoundFx.at(level, pos, SoundEvents.GLASS_BREAK, 0.7F, 1.1F);
+                        SoundFx.at(level, pos, SoundEvents.GLASS.breakSound().map(Holder::value).orElse(null),
+                                0.7F, 1.1F);
                         level.setBlockAndUpdate(pos, Blocks.WATER.defaultBlockState());
                     });
         }
@@ -130,7 +135,8 @@ public final class SkillEffects {
             return null;
         }
         return new Plan(MagicNumbers.MANA_FREEZE_PER_BLOCK, () -> {
-            SoundFx.at(level, pos, SoundEvents.POWDER_SNOW_PLACE, 0.8F, 0.9F);
+            SoundFx.at(level, pos, SoundEvents.POWDER_SNOW.placeSound().map(Holder::value).orElse(null),
+                    0.8F, 0.9F);
             if (level.getBlockState(pos).is(Blocks.WATER)) {
                 level.setBlockAndUpdate(pos, Blocks.ICE.defaultBlockState());
             } else if (level.getBlockState(pos).is(Blocks.ICE)) {
@@ -157,7 +163,8 @@ public final class SkillEffects {
         }
         return new Plan(MagicNumbers.MANA_MAKE_ICE_PER_BLOCK,
                 () -> {
-                    SoundFx.at(level, pos, SoundEvents.GLASS_PLACE, 0.8F, 1.2F);
+                    SoundFx.at(level, pos, SoundEvents.GLASS.placeSound().map(Holder::value).orElse(null),
+                            0.8F, 1.2F);
                     level.setBlockAndUpdate(pos, Blocks.ICE.defaultBlockState());
                 });
     }
@@ -169,7 +176,7 @@ public final class SkillEffects {
         }
         Vec3 pos = hit.getLocation();
         return new Plan(MagicNumbers.MANA_SUMMON_LIGHTNING, () -> {
-            LightningBolt bolt = new LightningBolt(EntityType.LIGHTNING_BOLT, level);
+            LightningBolt bolt = new LightningBolt(EntityTypes.LIGHTNING_BOLT, level);
             bolt.setPos(pos.x, pos.y, pos.z);
             bolt.setCause(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
                     ? serverPlayer : null);

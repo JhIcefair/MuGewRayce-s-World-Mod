@@ -14,6 +14,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.Holder;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -64,7 +65,8 @@ public record LifeMigrationPayload(int role) implements CustomPacketPayload {
             PlayerRoles.applyRole(player, role);
             stack.shrink(1);
             ComponentSync.markChanged(player);
-            SoundFx.at(player, SoundEvents.SOUL_SAND_PLACE, 0.9F, 1.0F);
+            SoundFx.at(player, SoundEvents.SOUL_SAND.placeSound().map(Holder::value).orElse(null),
+                    0.9F, 1.0F);
             ServerPlayNetworking.send(player, new RoleStatusPayload(PlayerRoles.getRole(player)));
         });
     }

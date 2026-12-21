@@ -66,7 +66,7 @@ public class MagicAggregationTableScreen extends AbstractModScreen<MagicAggregat
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
         // 标题色 #2A3A6E + 1px 浅色阴影；背包标签 x=39，y 用基类默认。
         graphics.text(this.font, this.title, this.titleLabelX + 1, this.titleLabelY + 1,
                 0xFF9FB0D0, false);
@@ -77,8 +77,8 @@ public class MagicAggregationTableScreen extends AbstractModScreen<MagicAggregat
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         graphics.text(this.font,
                 Component.translatable("gui.mugewrayce-mod.magic_aggregation_table.option.normal"),

@@ -1,6 +1,5 @@
 package com.mugewrayce.sizeadjuster.block;
 
-import com.mojang.serialization.MapCodec;
 import com.mugewrayce.sizeadjuster.magic.proficiency.ProficiencyService;
 import com.mugewrayce.sizeadjuster.payload.ProficiencySnapshotPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -30,19 +29,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public class PerceptionCrystalBlock extends Block {
 
-    public static final MapCodec<PerceptionCrystalBlock> CODEC =
-            BlockBehaviour.simpleCodec(PerceptionCrystalBlock::new);
-
     /** 模型包围盒 8×12×8 px → 0.5×0.75×0.5 方块。 */
     private static final VoxelShape SHAPE = Shapes.box(0.25D, 0.0D, 0.25D, 0.75D, 0.75D, 0.75D);
 
     public PerceptionCrystalBlock(BlockBehaviour.Properties properties) {
         super(properties);
-    }
-
-    @Override
-    protected MapCodec<? extends Block> codec() {
-        return CODEC;
     }
 
     @Override

@@ -23,7 +23,7 @@ import java.util.List;
 public abstract class TimePauseSpawnMixin {
 
     @Inject(method = "tickSpawningChunk", at = @At("HEAD"), cancellable = true)
-    private void mugewrayce$skipFrozenSpawn(LevelChunk chunk, long time,
+    private void mugewrayce$skipFrozenSpawn(LevelChunk chunk,
                                             List<MobCategory> categories,
                                             NaturalSpawner.SpawnState spawnState, CallbackInfo ci) {
         if (chunk == null) {

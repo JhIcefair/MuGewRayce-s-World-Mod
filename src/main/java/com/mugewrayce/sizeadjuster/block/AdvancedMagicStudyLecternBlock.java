@@ -1,6 +1,5 @@
 package com.mugewrayce.sizeadjuster.block;
 
-import com.mojang.serialization.MapCodec;
 import com.mugewrayce.sizeadjuster.container.MagicStudyLecternMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -22,16 +21,8 @@ import net.minecraft.world.phys.BlockHitResult;
  */
 public class AdvancedMagicStudyLecternBlock extends AbstractFacingMagicBlock {
 
-    public static final MapCodec<AdvancedMagicStudyLecternBlock> CODEC =
-            BlockBehaviour.simpleCodec(AdvancedMagicStudyLecternBlock::new);
-
     public AdvancedMagicStudyLecternBlock(BlockBehaviour.Properties properties) {
         super(properties);
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override

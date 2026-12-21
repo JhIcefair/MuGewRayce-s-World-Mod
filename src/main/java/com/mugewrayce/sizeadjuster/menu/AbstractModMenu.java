@@ -123,13 +123,15 @@ public abstract class AbstractModMenu extends AbstractContainerMenu {
                 this.addSlot(new Slot(this.playerInventory,
                         9 + row * SLOTS_PER_ROW + col,
                         x + col * 18,
-                        y + row * 18));
+                        y + row * 18,
+                        Slot.Section.INVENTORY));
             }
         }
 
         this.hotbarStart = this.slots.size();
         for (int col = 0; col < HOTBAR_SIZE; col++) {
-            this.addSlot(new Slot(this.playerInventory, col, x + col * 18, y + hotbarYOffset));
+            this.addSlot(new Slot(this.playerInventory, col, x + col * 18, y + hotbarYOffset,
+                    Slot.Section.HOTBAR));
         }
     }
 

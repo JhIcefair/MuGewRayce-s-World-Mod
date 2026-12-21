@@ -31,6 +31,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.core.Holder;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -39,6 +40,7 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -353,14 +355,14 @@ public final class ExamManager {
                 if (pos == null) {
                     continue;
                 }
-                Pig pig = EntityType.PIG.create(level, EntitySpawnReason.MOB_SUMMONED);
+                Pig pig = EntityTypes.PIG.create(level, EntitySpawnReason.MOB_SUMMONED);
                 if (pig == null) {
                     continue;
                 }
                 pig.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
                 // W19：只在 3 秒冷静期内 NoAI + 无敌，到期统一解除（见 tickActive）
                 pig.setNoAi(true);
-                pig.setInvulnerable(true);
+                pig.setPermanentlyInvulnerable(true);
                 pig.setPersistenceRequired();
                 pig.addTag(PIG_TAG);
                 pig.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH)
@@ -443,7 +445,7 @@ public final class ExamManager {
     }
 
     private static UUID spawnTextDisplay(ServerLevel level, Active active) {
-        EntityType<Display.TextDisplay> type = EntityType.TEXT_DISPLAY;
+        EntityType<Display.TextDisplay> type = EntityTypes.TEXT_DISPLAY;
         Display.TextDisplay display = type.create(level, EntitySpawnReason.MOB_SUMMONED);
         if (display == null) {
             return null;
@@ -552,7 +554,7 @@ public final class ExamManager {
             for (UUID id : active.pigIds) {
                 if (active.level.getEntity(id) instanceof Pig pig) {
                     pig.setNoAi(false);
-                    pig.setInvulnerable(false);
+                    pig.setPermanentlyInvulnerable(false);
                 }
             }
         }
@@ -737,7 +739,8 @@ public final class ExamManager {
                 case FAILED -> Component.translatable("message.mugewrayce-mod.exam_failed");
             };
             owner.sendSystemMessage(message);
-            SoundFx.at(owner, passed ? SoundEvents.PLAYER_LEVELUP : SoundEvents.GLASS_BREAK,
+            SoundFx.at(owner, passed ? SoundEvents.PLAYER_LEVELUP
+                            : SoundEvents.GLASS.breakSound().map(Holder::value).orElse(null),
                     0.6F, passed ? 1.2F : 0.8F);
         }
         if (passed || result == Result.FAILED) {
@@ -1044,7 +1047,7 @@ public final class ExamManager {
                     active.spawnedPigs++;
                     // W19：重启恢复不恢复冷静期，避免 NoAI / 无敌被写进存档后永久保留
                     pig.setNoAi(false);
-                    pig.setInvulnerable(false);
+                    pig.setPermanentlyInvulnerable(false);
                 }
             }
             active.graceDone = true;

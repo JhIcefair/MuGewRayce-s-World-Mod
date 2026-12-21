@@ -35,9 +35,8 @@ public class BackButton extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                            float partialTick) {
-        if (!this.visible) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+        if (!this.isVisible()) {
             return;
         }
         int x = this.getX();

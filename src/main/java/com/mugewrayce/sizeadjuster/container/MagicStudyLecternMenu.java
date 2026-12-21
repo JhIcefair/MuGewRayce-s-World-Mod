@@ -440,7 +440,7 @@ public class MagicStudyLecternMenu extends AbstractModMenu {
         certificate.set(ModComponents.CERT_DATA, cert);
         this.slots.get(SLOT_OUTPUT).set(certificate);
         this.hintCode = LecternRules.HINT_NONE;
-        SoundFx.at(this.playerInventory.player, SoundEvents.BOOK_PAGE_TURN, 0.8F, 1.0F);
+        SoundFx.at(this.playerInventory.player, SoundEvents.BOOK_PAGE_TURN.value(), 0.8F, 1.0F);
     }
 
     /** ② 更新学习证：新类型 / 学新模式 / 证明升级；不要求⑤空、不产出物品。 */
@@ -593,7 +593,7 @@ public class MagicStudyLecternMenu extends AbstractModMenu {
         stack.set(ModComponents.APPLICATION_DATA, application);
         this.slots.get(SLOT_OUTPUT).set(stack);
         this.hintCode = LecternRules.HINT_NONE;
-        SoundFx.at(this.playerInventory.player, SoundEvents.BOOK_PAGE_TURN, 0.8F, 1.0F);
+        SoundFx.at(this.playerInventory.player, SoundEvents.BOOK_PAGE_TURN.value(), 0.8F, 1.0F);
     }
 
     // ------------------------------------------------------------------

@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
+import org.joml.Matrix4f;
 
 /**
  * 魔法弹渲染（W19 由空实现改为实体球）。
@@ -75,7 +76,7 @@ public class MagicBoltRenderer extends EntityRenderer<MagicBoltEntity, MagicBolt
         float scale = state.charging ? CHARGE_SCALE : FLY_SCALE;
         poseStack.pushPose();
         poseStack.scale(scale, scale, scale);
-        poseStack.mulPose(camera.orientation);
+        poseStack.mulPose(new Matrix4f().rotation(camera.orientation));
         collector.submitCustomGeometry(poseStack, ORB_RENDER_TYPE, (pose, consumer) -> {
             vertex(consumer, pose, state.lightCoords, state.color, -0.5F, -0.5F, 0.0F, 0.0F, 0.0F);
             vertex(consumer, pose, state.lightCoords, state.color, 0.5F, -0.5F, 0.0F, 1.0F, 0.0F);

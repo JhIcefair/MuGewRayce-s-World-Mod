@@ -145,8 +145,8 @@ public class EquipoiseStaffScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         graphics.centeredText(this.font,
                 Component.translatable("gui.mugewrayce-mod.equipoise_staff.title"),
@@ -160,7 +160,7 @@ public class EquipoiseStaffScreen extends Screen {
         // 当前选择：画 2px 外框，不覆盖按钮文字
         Button selected = this.selectedMode >= 0 && this.selectedMode < this.modeButtons.length
                 ? this.modeButtons[this.selectedMode] : null;
-        if (selected != null && selected.visible) {
+        if (selected != null && selected.isVisible()) {
             int x = selected.getX();
             int y = selected.getY();
             int w = selected.getWidth();

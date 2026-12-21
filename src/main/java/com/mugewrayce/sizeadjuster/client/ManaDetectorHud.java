@@ -8,7 +8,6 @@ import com.mugewrayce.sizeadjuster.payload.ManaDetectorZoneRequestPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -233,9 +232,9 @@ public final class ManaDetectorHud {
                 || player.getOffhandItem().is(MagicItems.manaDetector);
     }
 
-    private static void render(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+    private static void render(GuiGraphicsExtractor graphics) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.options.hideGui || !isHeld(minecraft.player)) {
+        if (minecraft.player == null || minecraft.gui.hud.isHidden() || !isHeld(minecraft.player)) {
             return;
         }
         if (ManaDetectorSettings.hudEnabled()) {

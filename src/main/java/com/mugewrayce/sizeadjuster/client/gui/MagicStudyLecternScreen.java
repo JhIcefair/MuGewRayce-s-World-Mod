@@ -312,7 +312,7 @@ public class MagicStudyLecternScreen extends AbstractModScreen<MagicStudyLectern
             int global = typePage * LecternRules.TYPE_PAGE_SIZE + i;
             boolean visible = block1 && global < types.size();
             TriStateButton button = this.typeButtons[i];
-            button.visible = visible;
+            button.setVisible(visible);
             if (!visible) {
                 continue;
             }
@@ -327,8 +327,8 @@ public class MagicStudyLecternScreen extends AbstractModScreen<MagicStudyLectern
                 button.setAvailable();
             }
         }
-        this.typePrevButton.visible = block1;
-        this.typeNextButton.visible = block1;
+        this.typePrevButton.setVisible(block1);
+        this.typeNextButton.setVisible(block1);
         if (block1) {
             boolean single = LecternRules.typePageCount() <= 1;
             if (single) {
@@ -347,7 +347,7 @@ public class MagicStudyLecternScreen extends AbstractModScreen<MagicStudyLectern
         for (int i = 0; i < this.majorButtons.length; i++) {
             boolean visible = block2 && i < majors.size();
             TriStateButton button = this.majorButtons[i];
-            button.visible = visible;
+            button.setVisible(visible);
             if (!visible) {
                 continue;
             }
@@ -370,7 +370,7 @@ public class MagicStudyLecternScreen extends AbstractModScreen<MagicStudyLectern
             int global = subPage * LecternRules.SUB_PAGE_SIZE + i;
             boolean visible = skillRow ? global < skills.size()
                     : subRow && global < subs.size();
-            button.visible = visible;
+            button.setVisible(visible);
             if (!visible) {
                 continue;
             }
@@ -385,8 +385,8 @@ public class MagicStudyLecternScreen extends AbstractModScreen<MagicStudyLectern
             }
             button.setAvailable();
         }
-        this.subPrevButton.visible = subRow;
-        this.subNextButton.visible = subRow;
+        this.subPrevButton.setVisible(subRow);
+        this.subNextButton.setVisible(subRow);
         if (subRow) {
             // W18：用与按钮相同的列表算页数（考试模式不含“普通防御”）
             int pages = Math.max(1, (subs.size() + LecternRules.SUB_PAGE_SIZE - 1)
@@ -407,7 +407,7 @@ public class MagicStudyLecternScreen extends AbstractModScreen<MagicStudyLectern
                 : (this.menu.isAdvanced() && update);
         for (int i = 0; i < this.levelButtons.length; i++) {
             TriStateButton button = this.levelButtons[i];
-            button.visible = block3;
+            button.setVisible(block3);
             if (!block3) {
                 continue;
             }
@@ -450,7 +450,7 @@ public class MagicStudyLecternScreen extends AbstractModScreen<MagicStudyLectern
     // ------------------------------------------------------------------
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
         Component shownTitle = Component.translatable(this.skin.titleKey());
         graphics.text(this.font, shownTitle, this.titleLabelX + 1, this.titleLabelY + 1,
                 TITLE_SHADOW, false);
@@ -461,9 +461,8 @@ public class MagicStudyLecternScreen extends AbstractModScreen<MagicStudyLectern
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
-                                   float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         int mode = this.menu.getMode();
         if (mode != MagicStudyLecternMenu.MODE_NONE) {

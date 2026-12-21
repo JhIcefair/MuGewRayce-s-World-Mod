@@ -57,25 +57,25 @@ public class BookOfLingScreen extends Screen {
 
     private void openRoleScreen() {
         if (this.minecraft != null) {
-            this.minecraft.setScreen(new RoleSwitchScreen(this));
+            this.minecraft.gui.setScreen(new RoleSwitchScreen(this));
         }
     }
 
     private void openSizeScreen() {
         if (this.minecraft != null) {
-            this.minecraft.setScreen(new SizeAdjustScreen(this));
+            this.minecraft.gui.setScreen(new SizeAdjustScreen(this));
         }
     }
 
     private void openBookletScreen() {
         if (this.minecraft != null) {
-            this.minecraft.setScreen(new BookletScreen(this));
+            this.minecraft.gui.setScreen(new BookletScreen(this));
         }
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(this.font,
                 Component.translatable("gui.mugewrayce-mod.book_of_ling.title"),
                 this.width / 2, this.height / 2 - 66, 0xFFFFFFFF);

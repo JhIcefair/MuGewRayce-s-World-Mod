@@ -81,7 +81,7 @@ public class RoleSwitchScreen extends Screen {
 
     private void goBack() {
         if (this.minecraft != null) {
-            this.minecraft.setScreen(this.parent);
+            this.minecraft.gui.setScreen(this.parent);
         }
     }
 
@@ -93,8 +93,8 @@ public class RoleSwitchScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
 
         List<Integer> roles = PlayerRoles.allRoleCodes();
         int buttonWidth = 160;

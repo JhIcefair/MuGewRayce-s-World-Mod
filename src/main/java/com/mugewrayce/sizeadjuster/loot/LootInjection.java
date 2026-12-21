@@ -11,7 +11,6 @@ import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.functions.SetComponentsFunction;
 import net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition;
-import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 
 /**
  * W24：把魔法书 / 魔法附加书 / 生命迁移石注入原版结构奖励箱（{@code minecraft:chests/*}）。
@@ -67,7 +66,6 @@ public final class LootInjection {
     /** 单个物品池：整池按概率判定，命中给 1 个。 */
     private static LootPool.Builder singleItemPool(ItemLike item, float chance) {
         return LootPool.lootPool()
-                .setRolls(ConstantValue.exactly(1.0F))
                 .when(LootItemRandomChanceCondition.randomChance(chance))
                 .add(LootItem.lootTableItem(item));
     }
@@ -75,7 +73,6 @@ public final class LootInjection {
     /** 附加书池：一次只出 1 本，等级按 60 / 30 / 10 加权。 */
     private static LootPool.Builder attachmentBookPool() {
         LootPool.Builder pool = LootPool.lootPool()
-                .setRolls(ConstantValue.exactly(1.0F))
                 .when(LootItemRandomChanceCondition.randomChance(ATTACHMENT_BOOK_CHANCE));
         for (int level = 1; level <= 3; level++) {
             pool.add(LootItem.lootTableItem(MagicItems.attachmentBook)
